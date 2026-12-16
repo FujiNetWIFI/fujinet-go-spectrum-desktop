@@ -330,11 +330,11 @@ int main(void)
         check(zxsession_import_to_sd(s, path, dest, sizeof dest) == 0,
               "BUG: Import to SD works with no FujiNet runtime having made the SD folder "
               "(media.c writes <data>/fujinet/SD/game.rom; nothing creates the folder when fujinet_lib is \"\")");
-        mkdir(data, 0755);
+        test_mkdir(data);
         snprintf(why, sizeof why, "%s/fujinet", data);
-        mkdir(why, 0755);
+        test_mkdir(why);
         snprintf(why, sizeof why, "%s", zxsession_sd_path(s));
-        mkdir(why, 0755);
+        test_mkdir(why);
         dest[0] = '\0';
         check(zxsession_import_to_sd(s, path, dest, sizeof dest) == 0, "with the SD folder there, a file imports");
         {

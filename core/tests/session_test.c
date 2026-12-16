@@ -298,6 +298,24 @@ static void defaults_and_paths(void)
         zxsession_free(s);
     }
 
+#ifdef _WIN32
+    /* %APPDATA% (settings) and %LOCALAPPDATA% (data) */
+    {
+        char ad[600], lad[600];
+        snprintf(ad, sizeof ad, "%s\\appdata", base);
+        snprintf(lad, sizeof lad, "%s\\localappdata", base);
+        _putenv_s("APPDATA", ad);
+        _putenv_s("LOCALAPPDATA", lad);
+        memset(&p, 0, sizeof p);
+        p.fujinet_lib = "";
+        s = zxsession_new(&p);
+        snprintf(expect, sizeof expect, "%s\\fujinet-go-spectrum", ad);
+        check(s && !strcmp(zxsession_config_path(s), expect), "%APPDATA%\\fujinet-go-spectrum");
+        snprintf(expect, sizeof expect, "%s\\fujinet-go-spectrum", lad);
+        check(s && !strcmp(zxsession_data_path(s), expect), "%LOCALAPPDATA%\\fujinet-go-spectrum");
+        zxsession_free(s);
+    }
+#else
     /* $XDG_CONFIG_HOME and $XDG_DATA_HOME, then $HOME */
     {
         char xc[600], xd[600], home[600];
@@ -327,6 +345,7 @@ static void defaults_and_paths(void)
         check(s && !strcmp(zxsession_data_path(s), expect), "$HOME/.local/share/fujinet-go-spectrum");
         zxsession_free(s);
     }
+#endif
     s = NULL;
 }
 
