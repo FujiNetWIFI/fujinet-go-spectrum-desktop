@@ -160,6 +160,24 @@ int main(void)
     if (!only)
         check(zx_host_frame_count() > 100, "frames were published");
 
+    /* FUSE's sound came up and produced samples (on Windows a 64-bit-long
+     * Blip Buffer setting once failed its setup: no sound at all) */
+    if (!only)
+    {
+        zx_host_opts_t o = opts_for(ZXH_MACHINE_128K, false);
+        static float buf[2 * 4096];
+        int got = 0;
+        zx_host_start(&o);
+        zx_host_audio_reset();
+        for (int i = 0; i < 40 && got < 4800; i++)
+        {
+            sleep_ms(50);
+            got += zx_host_audio_copy(buf, 4096);
+        }
+        check(got >= 4800, "the sound produces samples");
+        zx_host_stop();
+    }
+
     /* a power cycle on the same model */
     if (!only)
     {

@@ -44,6 +44,11 @@ check_symbol_exists(close "unistd.h" HAVE_CLOSE)
 check_symbol_exists(unlink "unistd.h" HAVE_UNLINK)
 check_symbol_exists(access "unistd.h" HAVE_ACCESS)
 check_type_size(long ZX_SIZEOF_LONG)
+if(ZX_SIZEOF_LONG GREATER_EQUAL 8)
+  set(BLIP_BUFFER_ACCURACY 32)          # else blip_buffer.h's own 16
+else()
+  unset(BLIP_BUFFER_ACCURACY)
+endif()
 
 find_package(ZLIB REQUIRED)
 

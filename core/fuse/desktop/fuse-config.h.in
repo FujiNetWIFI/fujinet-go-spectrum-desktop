@@ -16,7 +16,9 @@
 #define FUSE_COPYRIGHT "(c) 1999-2026 Philip Kendall and others"
 #define FUSE_RC_VERSION 1,10,2,0
 
-#define BLIP_BUFFER_ACCURACY 32
+/* FUSE's configure: 32 only where long is 64-bit (LP64). On Windows long is
+ * 32-bit, and 32 there overflowed the buffer size: no sound at all. */
+#cmakedefine BLIP_BUFFER_ACCURACY @BLIP_BUFFER_ACCURACY@
 #define HAVE_ENOUGH_MEMORY 1
 #define YYTEXT_POINTER 1
 #define STDC_HEADERS 1
