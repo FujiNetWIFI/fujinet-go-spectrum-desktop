@@ -19,6 +19,7 @@
 #include "fngo_fuse.h"
 #include "host.h"
 
+#include "display.h"
 #include "machine.h"
 #include "memory_pages.h"
 #include "peripherals/ula.h"
@@ -183,7 +184,12 @@ void zxm_poke(uint16_t addr, uint8_t value)
     {
         memory_page *pg = &memory_map_write[addr >> MEMORY_PAGE_SIZE_LOGARITHM];
         if (pg->writable)
+        {
+            /* as FUSE's own writes: the display redraws what changed */
+            if (memory_display_dirty)
+                memory_display_dirty(addr, value);
             pg->page[addr & MEMORY_PAGE_SIZE_MASK] = value;
+        }
         break;
     }
     case ZXM_CARD:
@@ -247,8 +253,13 @@ void zxm_space_poke(int space, uint32_t addr, uint8_t value)
     case ZX_SPACE_RAM:
     {
         uint8_t *bank = (uint8_t *)zxm_ram_bank((int)(addr >> 14));
-        if (bank)
-            bank[addr & 0x3FFF] = value;
+        const libspectrum_word off = (libspectrum_word)(addr & 0x3FFF);
+        if (!bank)
+            break;
+        if ((int)(addr >> 14) == memory_current_screen &&
+            (off & memory_screen_mask) < DISPLAY_FILE_SIZE && bank[off] != value && display_dirty)
+            display_dirty(off);
+        bank[off] = value;
         break;
     }
     case ZX_SPACE_CARD:

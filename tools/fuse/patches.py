@@ -200,3 +200,26 @@ edit("libspectrum/libspectrum.h.in",
 #else				/* #ifdef LIBSPECTRUM_EXPORTS */
 #define LIBSPECTRUM_API __declspec( dllimport )
 #endif				/* #ifdef LIBSPECTRUM_EXPORTS */""")
+
+# ---- snapshots: a 128K .sna is a 128 here ----
+#
+# libspectrum calls every 128K .sna a Pentagon (sna.c identify_machine); this
+# app has no Pentagon (and no Pentagon ROM), so FUSE fell back to a 48K and the
+# program never ran. The format is the 128's as much as the Pentagon's.
+
+edit("libspectrum/sna.c",
+     """  case 131103:
+  case 147487:
+    libspectrum_snap_set_machine( snap, LIBSPECTRUM_MACHINE_PENT );""",
+     """  case 131103:
+  case 147487:
+    libspectrum_snap_set_machine( snap, LIBSPECTRUM_MACHINE_128 );""")
+
+edit("libspectrum/sna.c",
+     """  case LIBSPECTRUM_MACHINE_PENT:
+    
+    for( i=0; i<8; i++ ) {""",
+     """  case LIBSPECTRUM_MACHINE_128:
+  case LIBSPECTRUM_MACHINE_PENT:
+    
+    for( i=0; i<8; i++ ) {""")

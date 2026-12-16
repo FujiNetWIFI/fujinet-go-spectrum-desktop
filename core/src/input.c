@@ -648,6 +648,8 @@ static int natural_key(struct zxsession *s, uint32_t keysym, uint32_t unicode, i
     const size_t slots = sizeof s->natural / sizeof s->natural[0];
     int consumed = 0;
 
+    if (keysym == 0)
+        return 0;                           /* no key: an empty slot's keysym is 0 too */
     pthread_mutex_lock(&s->input_mtx);
     if (keysym == ZX_KEYSYM_LSHIFT || keysym == ZX_KEYSYM_RSHIFT)
     {

@@ -4,7 +4,7 @@
  * entry wrapper, tools/fujinet/support/fujinet_desktop_entry.cpp). Transposed
  * from the Intv port's fujinet_runtime.c by way of the SMS sibling.
  *
- * FujiNet listens on the BoIP port (ZXSESSION_BOIP_PORT, 11528) and the
+ * FujiNet listens on the BoIP port (ZXSESSION_BOIP_PORT, 11530) and the
  * emulator's FujiNet card dials into it; the web admin UI binds
  * ZXSESSION_WEBUI_PORT (11529, via FUJINET_WEBUI_BIND).
  *

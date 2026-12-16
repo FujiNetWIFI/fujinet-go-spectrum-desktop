@@ -17,7 +17,7 @@
 /* the nominal top of each space */
 static long space_top(int space)
 {
-    static const long top[4] = { 0xFFFF, 0x3FF, 0x3FF, 0x5FFF };
+    static const long top[4] = { 0xFFFF, 0x1FFFF, 0xFFFF, 0xFFFFF };
     return space >= 0 && space <= ZX_SPACE_CARD ? top[space] : -1;
 }
 
@@ -34,6 +34,16 @@ static int hexdigit(char c)
     return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
 }
 
+/* "$3FFF" and "0x3FFF" read as "3FFF" (the n:offset parts are hex anyway) */
+static const char *skip_hex_prefix(const char *t)
+{
+    if (t[0] == '$')
+        return t + 1;
+    if (t[0] == '0' && (t[1] == 'x' || t[1] == 'X'))
+        return t + 2;
+    return t;
+}
+
 static int eval_addr(zxdebug *d, int space, const char *text, size_t len, long *out)
 {
     char buf[128], err[64];
@@ -45,35 +55,27 @@ static int eval_addr(zxdebug *d, int space, const char *text, size_t len, long *
     memcpy(buf, text, len);
     buf[len] = '\0';
 
-    /* "5,3" in the RAM space: bank 5, offset 3 */
-    if (space == ZX_SPACE_RAM) {
-        char *comma = strchr(buf, ',');
-        if (comma) {
-            long bank, off;
-            *comma = '\0';
-            if (zxdebug_eval(d, buf, &bank, err, sizeof err) != 0 ||
-                zxdebug_eval(d, comma + 1, &off, err, sizeof err) != 0 ||
-                bank < 0 || bank > 7 || off < 0 || off > 0x3FFF)
+    /* "n:offset" (or "n,offset"), both hex: RAM bank n, ROM n, card page pp */
+    if (space != ZX_SPACE_CPU) {
+        char *sep = strpbrk(buf, ":,");
+        if (sep) {
+            static const long units[4] = { 0, 8, 4, 256 }, sizes[4] = { 0, 0x4000, 0x4000, 0x1000 };
+            char *end1, *end2;
+            long unit, off;
+            *sep = '\0';
+            const char *u = skip_hex_prefix(buf), *o = skip_hex_prefix(sep + 1);
+            unit = strtol(u, &end1, 16);
+            off = strtol(o, &end2, 16);
+            if (end1 == u || *end1 || end2 == o || *end2 || unit < 0 ||
+                unit >= units[space] || off < 0 || off >= sizes[space])
                 return 0;
-            *out = bank * 0x4000 + off;
+            *out = unit * sizes[space] + off;
             return 1;
         }
     }
-    /* "48,400" in the card space: page $48, offset $400 */
-    if (space == ZX_SPACE_CARD) {
-        char *comma = strchr(buf, ',');
-        if (comma) {
-            *comma = '\0';
-            const long page = strtol(buf, NULL, 16), off = strtol(comma + 1, NULL, 16);
-            if (page < 0 || page > 0xFF || off < 0 || off > 0xFFF)
-                return 0;
-            *out = page * 0x1000 + off;
-            return 1;
-        }
-    }
-    /* A bare 1-4 digit token is hex here (memory fields have always taken
-     * "C000"), unless it names a label. */
-    if (len <= 4u) {
+    /* A bare 1-5 digit token is hex here (memory fields have always taken
+     * "C000"; RAM and the card go past $FFFF), unless it names a label. */
+    if (len <= 5u) {
         size_t pos;
         for (pos = 0; pos < len && hexdigit(buf[pos]); pos++) ;
         if (pos == len && zxdebug_label_address(d, buf) < 0) {

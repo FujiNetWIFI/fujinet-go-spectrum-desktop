@@ -345,7 +345,8 @@ int  zxsession_key_sysaction(zxsession *s, uint32_t keysym);
  * at the pace KEY-SCAN takes (a line end waits longer). \n and \r are ENTER.
  * Characters the keyboard cannot make are skipped. In 48 BASIC a letter at
  * the start of a statement is a keyword (the 48K's K mode); the 128 and +3
- * editors spell keywords out. Returns the characters queued. */
+ * editors spell keywords out. Returns the key taps queued (a SYMBOL SHIFT
+ * character is one tap; "[" in EXTEND mode is two). */
 int  zxsession_paste(zxsession *s, const char *utf8);
 int  zxsession_paste_pending(zxsession *s);        /* taps left */
 void zxsession_paste_cancel(zxsession *s);

@@ -515,9 +515,9 @@ int zxsession_import_to_sd(zxsession *s, const char *src_path, char *dest_out, i
     char why[256], buf[ZX_PATH_MAX];
     uint32_t len = 0;
     const char *src = paths_resolve(src_path, buf, sizeof buf);
-    if (!s->fujinet_sd[0])
-        paths_provision_fujinet(s);
-    if (!s->fujinet_sd[0])
+    /* the folder is FujiNet's first-run copy; with no FujiNet yet (or none
+     * built), make it: CONFIG finds the file once FujiNet runs */
+    if (!s->fujinet_sd[0] || paths_mkdir_p(s->fujinet_sd) != 0)
     {
         session_set_error(s, "FujiNet's SD folder is not there");
         return -1;
