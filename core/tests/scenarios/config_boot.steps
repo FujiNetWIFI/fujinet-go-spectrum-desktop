@@ -1,0 +1,7 @@
+; The FujiNet card's ROM starts CONFIG at power-on, which lists FujiNet's
+; host slots (the in-process FujiNet's SD is slot 1).
+wait "FujiNet CONFIG" 30
+wait "Host Slots" 30
+wait "SD" 20
+dump
+pass

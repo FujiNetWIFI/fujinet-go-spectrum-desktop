@@ -1,0 +1,53 @@
+/* config.h for libspectrum as built by FujiNet Go ZX Spectrum
+ * (core/fuse.cmake): zlib, the internal WAV PCM reader, no gcrypt, no bzip2;
+ * the system GLib on Linux, libspectrum's replacement elsewhere. */
+#ifndef LIBSPECTRUM_FNGO_CONFIG_H
+#define LIBSPECTRUM_FNGO_CONFIG_H
+
+#define PACKAGE "libspectrum"
+#define PACKAGE_NAME "libspectrum"
+#define PACKAGE_TARNAME "libspectrum"
+#define PACKAGE_VERSION "@LIBSPECTRUM_VERSION@"
+#define PACKAGE_STRING "libspectrum @LIBSPECTRUM_VERSION@"
+#define PACKAGE_BUGREPORT "https://sourceforge.net/p/fuse-emulator/bugs/"
+#define PACKAGE_URL "https://fuse-emulator.sourceforge.net/libspectrum.php"
+#define VERSION "@LIBSPECTRUM_VERSION@"
+#define LIBSPECTRUM_COPYRIGHT "(c) 1999-2026 Philip Kendall and others"
+#define LIBSPECTRUM_RC_VERSION 1,9,0,0
+
+#define STDC_HEADERS 1
+#define HAVE_STDINT_H 1
+#define HAVE_INTTYPES_H 1
+#define HAVE_STDIO_H 1
+#define HAVE_STDLIB_H 1
+#define HAVE_STRING_H 1
+#define HAVE_SYS_STAT_H 1
+#define HAVE_SYS_TYPES_H 1
+#define HAVE_ZLIB_H 1
+#define HAVE_SNPRINTF 1
+#define WAV_INTERNAL_PCM 1
+
+#cmakedefine HAVE_UNISTD_H 1
+#cmakedefine HAVE_STRINGS_H 1
+#cmakedefine HAVE_STRCASECMP 1
+#cmakedefine HAVE_STRNCASECMP 1
+#cmakedefine HAVE_FCNTL_H 1
+#cmakedefine HAVE_FSEEKO 1
+#cmakedefine HAVE_FTELLO 1
+#cmakedefine HAVE_LIB_GLIB 1
+#cmakedefine HAVE_OPEN 1
+#cmakedefine HAVE_FSTAT 1
+#cmakedefine HAVE_FCNTL 1
+#cmakedefine HAVE_FDOPEN 1
+#cmakedefine HAVE_CLOSE 1
+#cmakedefine HAVE_UNLINK 1
+#cmakedefine HAVE_ACCESS 1
+#cmakedefine HAVE__STRICMP 1
+#cmakedefine HAVE__STRNICMP 1
+/* No iconv: TZX text blocks fall back to libspectrum's own CP1252 table. */
+
+#if defined(_WIN32) && !defined(WIN32)
+#define WIN32 1
+#endif
+
+#endif

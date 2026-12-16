@@ -1,0 +1,61 @@
+/* config.h for FUSE as built by FujiNet Go ZX Spectrum (core/fuse.cmake).
+ * Replaces the autoconf result: headless engine, this app's own UI, sound
+ * and timer adapters (core/fuse/desktop/), no FUSE networking (the FujiNet
+ * card supplies SpectraNet), zlib. */
+#ifndef FUSE_FNGO_CONFIG_H
+#define FUSE_FNGO_CONFIG_H
+
+#define PACKAGE "fuse"
+#define PACKAGE_NAME "fuse"
+#define PACKAGE_TARNAME "fuse"
+#define PACKAGE_VERSION "@FUSE_VERSION@"
+#define PACKAGE_STRING "fuse @FUSE_VERSION@"
+#define PACKAGE_BUGREPORT "https://sourceforge.net/p/fuse-emulator/bugs/"
+#define PACKAGE_URL "https://fuse-emulator.sourceforge.net/"
+#define VERSION "@FUSE_VERSION@"
+#define FUSE_COPYRIGHT "(c) 1999-2026 Philip Kendall and others"
+#define FUSE_RC_VERSION 1,10,2,0
+
+#define BLIP_BUFFER_ACCURACY 32
+#define HAVE_ENOUGH_MEMORY 1
+#define YYTEXT_POINTER 1
+#define STDC_HEADERS 1
+#define HAVE_STDINT_H 1
+#define HAVE_INTTYPES_H 1
+#define HAVE_STDIO_H 1
+#define HAVE_STDLIB_H 1
+#define HAVE_STRING_H 1
+#define HAVE_SYS_STAT_H 1
+#define HAVE_SYS_TYPES_H 1
+#define HAVE_LIBM 1
+#define HAVE_ZLIB_H 1
+#define SIZEOF_LONG @ZX_SIZEOF_LONG@
+
+/* FUSE's install-time data directory for its search paths. This app never
+ * lets FUSE look for files of its own (ROMs come from memory through the
+ * host API), so it points nowhere useful. */
+#define FUSEDATADIR "."
+
+/* The desktop adapter is FUSE's null UI's shape (no widgets, no menus). */
+#define UI_NULL 1
+
+#cmakedefine HAVE_UNISTD_H 1
+#cmakedefine HAVE_STRINGS_H 1
+#cmakedefine HAVE_STRINGS_STRCASECMP 1
+#cmakedefine HAVE_STRING_STRCASECMP 1
+#cmakedefine HAVE_LIBGEN_H 1
+#cmakedefine HAVE_DIRNAME 1
+#cmakedefine HAVE_FSYNC 1
+#cmakedefine HAVE_GETEUID 1
+#cmakedefine HAVE_MKSTEMP 1
+#cmakedefine HAVE_LIB_GLIB 1
+
+#if defined(_WIN32) && !defined(WIN32)
+#define WIN32 1
+#endif
+
+#ifndef NDEBUG
+#define NDEBUG 1
+#endif
+
+#endif

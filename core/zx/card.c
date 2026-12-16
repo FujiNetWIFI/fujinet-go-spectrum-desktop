@@ -1,0 +1,628 @@
+/*
+ * card.c -- see card.h.
+ *
+ * Transposed from the firmware's MAME device, pico/zxspectrum/emu/fujinet.cpp
+ * (BSD-3-Clause; copyright Thomas Cherryhomes and Nigel Barnes), onto FUSE:
+ *
+ *   MAME                       here
+ *   pre_opcode_fetch           zxcard_before_opcode  (fngo_before_opcode)
+ *   post_opcode_fetch          zxcard_after_fetch    (fngo_after_fetch)
+ *   mreq_r / romcs             fngo_card_read(_maybe)
+ *   mreq_w                     fngo_card_write
+ *   iorq_r / iorq_w            fngo_port_read / fngo_port_write
+ *   nmi_w (outputs)            a FUSE NMI event on the rising edge
+ *   device_reset               zxcard_reset_seen (FUSE's module reset)
+ *   service_tick (100 us)      card_tick, a FUSE event every 100 us
+ *   worker_main                worker_main
+ *   pull_reset                 the host holds the machine between turns
+ *
+ * Copyright (C) 2026 Thomas Cherryhomes
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+/* FUSE's config.h first, as in every FUSE source: its headers depend on it. */
+#include "config.h"
+
+#include "card.h"
+
+#include <pthread.h>
+#include <stdatomic.h>
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+
+#include "fngo_hooks.h"
+#include "fujilink.h"
+#include "zx_roms.h"
+
+/* the card's own sources (core/zx/card-generated) */
+#include "zx_service.h"
+#include "fujimail.h"
+#include "fuji_store_cfg.h"
+#include "fujizxrom.h"
+
+/* FUSE */
+#include "event.h"
+#include "machine.h"
+#include "memory_pages.h"
+#include "module.h"
+#include "spectrum.h"
+#include "z80/z80.h"
+
+#define SERVICE_US 100u
+
+int fngo_card_on;
+
+static bool s_initialised;          /* zx_service_init has run (once a process) */
+static bool s_sync;
+static zxcard_opts s_opts;
+static char s_endpoint[256];
+static char s_snflash_path[1024];
+static uint8_t s_model;
+
+/* the service thread */
+static pthread_t s_worker;
+static atomic_bool s_worker_up;
+static atomic_bool s_quit;
+static atomic_bool s_button;
+static atomic_bool s_reset_seen_req;
+static atomic_uint s_joystick;
+
+/* /RESET, pulled by the card (the service thread) */
+static atomic_bool s_reset_low;
+static atomic_bool s_reset_released;
+
+/* the NMI line as FUSE last saw it (owner thread) */
+static bool s_nmi_out;
+
+/* emulated time for the synchronous service (tests) */
+static uint64_t s_emu_us;
+
+/* the FUSE event that runs every SERVICE_US */
+static int s_tick_event = -1;
+static libspectrum_dword s_tick_tstates;
+
+/* the push store: the 16K cartridge the ESP32 sends */
+static uint8_t s_store[FUJI_STORE_IMAGE_MAX];
+static uint32_t s_store_len;
+
+/* settings as the card holds them, mirrored for other threads */
+static atomic_uint s_settings_seen;
+
+/* ---- requests to the service thread ---------------------------------------- */
+
+enum { REQ_NONE, REQ_POWER_CYCLE, REQ_SETTINGS };
+static pthread_mutex_t s_req_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t s_req_cond = PTHREAD_COND_INITIALIZER;
+static int s_req_kind;
+static uint8_t s_req_a, s_req_b;
+static unsigned s_req_seq, s_req_done;
+
+static void run_request(int kind, uint8_t a, uint8_t b)
+{
+    switch (kind)
+    {
+    case REQ_POWER_CYCLE:
+        zx_power_lost();
+        zx_set_model(a);
+        zx_start();
+        fujimail_paint();
+        zx_repaint();
+        break;
+    case REQ_SETTINGS:
+    {
+        static uint8_t seq;
+        zx_own_register(FN_REG_CARD_ARG + 0, a);
+        zx_own_register(FN_REG_CARD_ARG + 1, b);
+        zx_own_register(FN_REG_CARD_CMD, ZX_CMD_SETTINGS);
+        zx_own_register(FN_REG_CARD_SEQ, ++seq);
+        break;
+    }
+    default:
+        break;
+    }
+    atomic_store(&s_settings_seen, zx_arena[FN_R_SETTINGS]);
+}
+
+static void take_requests(void)
+{
+    pthread_mutex_lock(&s_req_lock);
+    if (s_req_kind != REQ_NONE)
+    {
+        int kind = s_req_kind;
+        uint8_t a = s_req_a, b = s_req_b;
+        s_req_kind = REQ_NONE;
+        pthread_mutex_unlock(&s_req_lock);
+        run_request(kind, a, b);
+        pthread_mutex_lock(&s_req_lock);
+        s_req_done = s_req_seq;
+        pthread_cond_broadcast(&s_req_cond);
+    }
+    pthread_mutex_unlock(&s_req_lock);
+}
+
+/* Run a request on the service thread and wait for it (or inline, when the
+ * service is synchronous or not running). */
+static void request(int kind, uint8_t a, uint8_t b)
+{
+    if (!s_initialised)
+        return;
+    if (s_sync || !atomic_load(&s_worker_up))
+    {
+        run_request(kind, a, b);
+        return;
+    }
+    pthread_mutex_lock(&s_req_lock);
+    while (s_req_kind != REQ_NONE)
+        pthread_cond_wait(&s_req_cond, &s_req_lock);
+    s_req_kind = kind;
+    s_req_a = a;
+    s_req_b = b;
+    unsigned want = ++s_req_seq;
+    if (kind == REQ_POWER_CYCLE)
+        fujilink_abort();                /* a transaction in flight ends with the power */
+    while (s_req_done != want && atomic_load(&s_worker_up))
+        pthread_cond_wait(&s_req_cond, &s_req_lock);
+    pthread_mutex_unlock(&s_req_lock);
+}
+
+/* ---- the platform ---------------------------------------------------------- */
+
+static uint32_t steady_ms(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (uint32_t)((uint64_t)t.tv_sec * 1000u + (uint64_t)(t.tv_nsec / 1000000));
+}
+
+static void c_pull_reset(bool low)
+{
+    if (low)
+        atomic_store(&s_reset_low, true);
+    else if (atomic_exchange(&s_reset_low, false))
+        atomic_store(&s_reset_released, true);
+}
+
+static uint32_t c_now_ms(void)
+{
+    return s_sync ? (uint32_t)(s_emu_us / 1000u) : steady_ms();
+}
+
+static void c_print(const uint8_t *bytes, unsigned length)
+{
+    fb_reply_t reply;
+    fujilink_transact(FUJI_DEVICEID_PRINTER, CMD_PRINTER_WRITE, NULL, 0, bytes,
+                      (uint16_t)length, 1000, &reply);
+}
+
+static void c_save_settings(uint8_t settings)
+{
+    if (s_opts.save_settings)
+        s_opts.save_settings(settings, s_opts.ctx);
+}
+
+static bool c_link_up(void)
+{
+    return fujilink_up();
+}
+
+static uint8_t s_sn_flash[ZX_SN_FLASH_SIZE];
+
+static const uint8_t *c_saved_sn_flash(void)
+{
+    FILE *f = s_snflash_path[0] ? fopen(s_snflash_path, "rb") : NULL;
+    size_t got = 0;
+    if (f)
+    {
+        got = fread(s_sn_flash, 1, sizeof s_sn_flash, f);
+        fclose(f);
+    }
+    return got == sizeof s_sn_flash ? s_sn_flash : NULL;
+}
+
+static void c_save_sn_flash(const uint8_t *image)
+{
+    char tmp[1100];
+    FILE *f;
+    if (!s_snflash_path[0])
+        return;
+    snprintf(tmp, sizeof tmp, "%s.new", s_snflash_path);
+    f = fopen(tmp, "wb");
+    if (!f)
+        return;
+    if (fwrite(image, 1, ZX_SN_FLASH_SIZE, f) == ZX_SN_FLASH_SIZE && fclose(f) == 0)
+    {
+        remove(s_snflash_path);
+        rename(tmp, s_snflash_path);
+    }
+    else
+        remove(tmp);
+}
+
+static uint8_t c_stream_open(int stream, uint32_t size)
+{
+    if (stream != 0)
+        return 0;
+    if (size > FUJI_STORE_IMAGE_MAX)
+        return FN_BOOT_ERR_TOOBIG;
+    zx_stage_image(NULL, 0);
+    s_store_len = 0;
+    return 0;
+}
+
+static void c_stream_write(int stream, const uint8_t *chunk, unsigned len)
+{
+    if (stream == 0 && s_store_len + len <= FUJI_STORE_IMAGE_MAX)
+    {
+        memcpy(s_store + s_store_len, chunk, len);
+        s_store_len += len;
+    }
+}
+
+static uint8_t c_stream_close(int stream, uint32_t got, bool aborted)
+{
+    if (stream != 0 || aborted)
+        return 0;
+    if (got > s_store_len)
+        return FN_BOOT_ERR_TOOBIG;
+    zx_stage_image(s_store, got);
+    return 0;
+}
+
+static void c_arm_swap(void)
+{
+}
+
+static const zx_platform_t s_platform = {
+    c_pull_reset, c_now_ms, c_print, c_save_settings, c_link_up, fujilink_transact,
+    c_saved_sn_flash, c_save_sn_flash,
+};
+
+static const fujimail_port_t s_port = {
+    zx_poke, c_link_up, fujilink_transact, fujilink_send_bare,
+    c_stream_open, c_stream_write, c_stream_close, c_arm_swap,
+    NULL, NULL, NULL, NULL,
+    zx_own_register,
+};
+
+/* ---- the service thread ---------------------------------------------------- */
+
+static void service_once(void)
+{
+    take_requests();
+    if (atomic_exchange(&s_reset_seen_req, false))
+        zx_reset_seen();
+    zx_button(atomic_load(&s_button));
+    fujilink_keepalive();
+    zx_service();
+    atomic_store(&s_settings_seen, zx_arena[FN_R_SETTINGS]);
+}
+
+static void *worker_main(void *arg)
+{
+    (void)arg;
+    while (!atomic_load(&s_quit))
+    {
+        struct timespec nap = {0, (long)(SERVICE_US / 2) * 1000L};
+        service_once();
+        nanosleep(&nap, NULL);
+    }
+    /* wake anyone waiting on a request */
+    pthread_mutex_lock(&s_req_lock);
+    s_req_done = s_req_seq;
+    s_req_kind = REQ_NONE;
+    pthread_cond_broadcast(&s_req_cond);
+    pthread_mutex_unlock(&s_req_lock);
+    return NULL;
+}
+
+/* ---- FUSE: the NMI line, the 100 us tick, the module ------------------------ */
+
+static void outputs(void)
+{
+    if (zx_bus.nmi_pending != s_nmi_out)
+    {
+        s_nmi_out = zx_bus.nmi_pending;
+        if (s_nmi_out)
+            event_add(tstates, z80_nmi_event);
+    }
+}
+
+static void card_tick(libspectrum_dword last_tstates, int type, void *user_data)
+{
+    (void)type;
+    (void)user_data;
+    zx_bus.joystick = (uint8_t)atomic_load(&s_joystick);
+    if (s_sync)
+    {
+        s_emu_us += SERVICE_US;
+        service_once();
+    }
+    outputs();
+    if (fngo_card_on)
+        event_add(last_tstates + s_tick_tstates, s_tick_event);
+}
+
+static void tick_schedule(void)
+{
+    if (s_tick_event < 0)
+        s_tick_event = event_register(card_tick, "FujiNet card");
+    s_tick_tstates = machine_current->timings.processor_speed / (1000000u / SERVICE_US);
+    if (s_tick_tstates == 0)
+        s_tick_tstates = 1;
+    event_remove_type(s_tick_event);
+    event_add(tstates + s_tick_tstates, s_tick_event);
+}
+
+/* Every reset, hard or soft, is /RESET ending. */
+static void card_module_reset(int hard_reset)
+{
+    (void)hard_reset;
+    if (!fngo_card_on)
+        return;
+    zx_bus_reset(&zx_bus);
+    s_nmi_out = false;
+    outputs();
+    if (s_sync)
+        zx_reset_seen();
+    else
+        atomic_store(&s_reset_seen_req, true);
+    tick_schedule();
+}
+
+static module_info_t s_module = {
+    /*.reset =*/ card_module_reset,
+    /*.romcs =*/ NULL,
+    /*.snapshot_enabled =*/ NULL,
+    /*.snapshot_from =*/ NULL,
+    /*.snapshot_to =*/ NULL,
+    /*.snapshot_roms =*/ NULL,
+};
+static bool s_module_registered;
+
+/* ---- the bus hooks (fngo_hooks.h) ------------------------------------------- */
+
+libspectrum_byte fngo_card_read(libspectrum_word address)
+{
+    const uint8_t *p = zx_serve_ptr(&zx_bus, address);
+    if (p)
+        return *p;
+    return memory_map_read[address >> MEMORY_PAGE_SIZE_LOGARITHM]
+        .page[address & MEMORY_PAGE_SIZE_MASK];
+}
+
+int fngo_card_read_maybe(libspectrum_word address)
+{
+    const uint8_t *p = zx_serve_ptr(&zx_bus, address);
+    return p ? *p : -1;
+}
+
+int fngo_card_write(libspectrum_word address, libspectrum_byte b)
+{
+    int event;
+    if (!zx_bus.paged || zx_bus.all_ram)
+        return 0;
+    event = zx_mem_write(&zx_bus, address, b);
+    if (event != ZX_EV_NONE)
+        zx_note(zx_bus.note_offset, zx_bus.slot_page[(address >> ZX_SLOT_SHIFT) & 3],
+                b, (uint8_t)event);
+    return 1;
+}
+
+int fngo_port_read(libspectrum_word port, libspectrum_byte *value)
+{
+    uint8_t data;
+    if (!zx_io_read(&zx_bus, port, &data))
+        return 0;
+    *value = data;
+    return 1;
+}
+
+void fngo_port_write(libspectrum_word port, libspectrum_byte b)
+{
+    int event = zx_io_write(&zx_bus, port, b);
+    if (event != ZX_EV_NONE)
+        zx_note(port, 0, b, (uint8_t)event);
+    outputs();
+}
+
+void zxcard_before_opcode(libspectrum_word pc);
+void zxcard_after_fetch(libspectrum_word pc, libspectrum_byte opcode);
+
+void zxcard_before_opcode(libspectrum_word pc)
+{
+    if (zx_m1(&zx_bus, pc))
+        outputs();
+}
+
+void zxcard_after_fetch(libspectrum_word pc, libspectrum_byte opcode)
+{
+    if (zx_read_done(&zx_bus, pc, opcode, true))
+        outputs();
+}
+
+/* ---- the API ----------------------------------------------------------------- */
+
+extern void zxhooks_refresh(void);   /* hooks.c: recompute fngo_pre/post_active */
+
+int zxcard_attach(const zxcard_opts *opts, uint8_t model)
+{
+    if (fngo_card_on)
+        return 0;
+    s_opts = *opts;
+    snprintf(s_endpoint, sizeof s_endpoint, "%s", opts->endpoint ? opts->endpoint : "");
+    snprintf(s_snflash_path, sizeof s_snflash_path, "%s",
+             opts->snflash_path ? opts->snflash_path : "");
+    s_opts.endpoint = s_endpoint;
+    s_opts.snflash_path = s_snflash_path;
+    s_sync = opts->sync;
+    s_model = model;
+    fujilink_set_endpoint(s_endpoint);
+
+    if (!s_initialised)
+    {
+        /* the card's own power-on (it was already up on USB), as MAME's first
+         * device_reset does it */
+        zx_service_init(&s_platform, zx_fujinet_rom, ZX_FUJINET_ROM_SIZE,
+                        zx_card_config_image, zx_card_config_image_size,
+                        zx_card_spectranet_image, opts->settings, opts->forced_off, false);
+        zx_set_model(model);
+        zx_start();
+        fujimail_init(&s_port);
+        fujimail_paint();
+        zx_repaint();
+        s_initialised = true;
+    }
+    else
+    {
+        /* plugged back into the edge: its settings as the session keeps them,
+         * then the Spectrum's power-on */
+        run_request(REQ_SETTINGS, opts->settings, (uint8_t)(~opts->settings & 0x0F));
+        run_request(REQ_POWER_CYCLE, model, 0);
+    }
+    atomic_store(&s_settings_seen, zx_arena[FN_R_SETTINGS]);
+
+    if (!s_module_registered)
+    {
+        module_register(&s_module);
+        s_module_registered = true;
+    }
+    s_nmi_out = false;
+    atomic_store(&s_reset_low, false);
+    atomic_store(&s_reset_released, false);
+    fngo_card_on = 1;
+    zxhooks_refresh();
+    zx_bus_reset(&zx_bus);
+    tick_schedule();
+
+    if (!s_sync)
+    {
+        atomic_store(&s_quit, false);
+        if (pthread_create(&s_worker, NULL, worker_main, NULL) == 0)
+            atomic_store(&s_worker_up, true);
+        else
+            s_sync = true;               /* no thread: serve inline */
+    }
+    return 0;
+}
+
+void zxcard_detach(void)
+{
+    if (!fngo_card_on)
+        return;
+    fngo_card_on = 0;
+    zxhooks_refresh();
+    if (s_tick_event >= 0)
+        event_remove_type(s_tick_event);
+    if (atomic_load(&s_worker_up))
+    {
+        atomic_store(&s_quit, true);
+        fujilink_abort();
+        pthread_join(s_worker, NULL);
+        atomic_store(&s_worker_up, false);
+    }
+    fujilink_close();
+    zx_power_lost();
+    s_nmi_out = false;
+    atomic_store(&s_reset_low, false);
+    atomic_store(&s_reset_released, false);
+}
+
+bool zxcard_attached(void)
+{
+    return fngo_card_on != 0;
+}
+
+void zxcard_power_cycle(uint8_t model)
+{
+    if (!fngo_card_on)
+        return;
+    s_model = model;
+    request(REQ_POWER_CYCLE, model, 0);
+    atomic_store(&s_reset_low, false);
+    atomic_store(&s_reset_released, false);
+    s_nmi_out = false;
+}
+
+void zxcard_settings_change(uint8_t set, uint8_t clear)
+{
+    if (!s_initialised)
+        return;
+    request(REQ_SETTINGS, set, clear);
+}
+
+uint8_t zxcard_settings(void)
+{
+    return (uint8_t)atomic_load(&s_settings_seen);
+}
+
+void zxcard_set_forced_off(uint8_t forced_off)
+{
+    s_opts.forced_off = forced_off;
+}
+
+int zxcard_mode(void)
+{
+    return s_initialised ? zx_arena[FN_R_MODE] : ZXCARD_MODE_NATIVE;
+}
+
+bool zxcard_paged(void)
+{
+    return fngo_card_on && zx_bus.paged && !zx_bus.all_ram;
+}
+
+bool zxcard_link_up(void)
+{
+    return fngo_card_on && fujilink_up();
+}
+
+void zxcard_set_endpoint(const char *hostport)
+{
+    snprintf(s_endpoint, sizeof s_endpoint, "%s", hostport ? hostport : "");
+    fujilink_set_endpoint(s_endpoint);
+}
+
+void zxcard_set_button(bool down)
+{
+    atomic_store(&s_button, down);
+}
+
+void zxcard_set_joystick(uint8_t bits)
+{
+    atomic_store(&s_joystick, bits);
+}
+
+bool zxcard_reset_low(void)
+{
+    return fngo_card_on && atomic_load(&s_reset_low);
+}
+
+bool zxcard_take_reset_release(void)
+{
+    return fngo_card_on && atomic_exchange(&s_reset_released, false);
+}
+
+void zxcard_reset_seen(void)
+{
+    card_module_reset(0);
+}
+
+int zxcard_status(char *dst, int dstsz)
+{
+    const char *mode = "no card";
+    if (fngo_card_on)
+        switch (zxcard_mode())
+        {
+        case ZXCARD_MODE_SPECTRANET: mode = "SpectraNet"; break;
+        case ZXCARD_MODE_CARTRIDGE:  mode = "FujiNet, cartridge"; break;
+        default:                     mode = "FujiNet"; break;
+        }
+    return snprintf(dst, (size_t)dstsz, "%s%s", mode,
+                    !fngo_card_on ? "" : fujilink_up() ? ", linked" : ", link down");
+}
+
+void zxcard_set_tap(void (*fn)(void *ctx, int dir, const uint8_t *frame, unsigned len),
+                    void *ctx)
+{
+    fujilink_set_tap(fn, ctx);
+}

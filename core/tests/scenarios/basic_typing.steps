@@ -1,0 +1,13 @@
+; A plain 48K (no card): the copyright, then a program typed in K mode
+; (PRINT is P, then the rest letter by letter), RUN, and its output.
+wait "1982 Sinclair Research Ltd" 20
+key ENTER
+sleep 0.5
+; 10 PRINT "HI";2+3 : the 48K's K mode makes P into PRINT
+type 10P"HI";2+3\r
+sleep 0.5
+; RUN is R in K mode
+type R\r
+wait "HI5" 10
+dump
+pass
