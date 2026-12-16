@@ -47,4 +47,30 @@
     <name>FujiNet</name>
   </developer>
   <content_rating type="oars-1.1"/>
+  <screenshots>
+    <screenshot type="default">
+      <caption>FujiNet's CONFIG on a 48K, from the FujiNet card in its edge connector</caption>
+      <image>https://raw.githubusercontent.com/FujiNetWIFI/fujinet-go-spectrum-desktop/v0.1.0/data/screenshots/1_running_config.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The debugger's Video tab: the ULA's screen, cell by cell, and the Z80's registers</caption>
+      <image>https://raw.githubusercontent.com/FujiNetWIFI/fujinet-go-spectrum-desktop/v0.1.0/data/screenshots/2_debugger.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The Keyboard window: the 48K's rubber keys with every legend</caption>
+      <image>https://raw.githubusercontent.com/FujiNetWIFI/fujinet-go-spectrum-desktop/v0.1.0/data/screenshots/3_keyboard.png</image>
+    </screenshot>
+  </screenshots>
+  <releases>
+    <!-- The CURRENT release templates its version from @PROJECT_VERSION@, so
+         it cannot disagree with the tree; past releases are literal. The
+         release job checks that this first entry is still a template. -->
+    <release version="@PROJECT_VERSION@" date="2026-12-16">
+      <description>
+        <p>
+          First release: the ZX Spectrum 16K, 48K, Spectrum+, 128, +2, +2A and +3 on FUSE 1.10.2 with the FujiNet card and an in-process FujiNet, a FujiNet | SpectraNet switch, tapes, snapshots and +3 disks from File > Open, Controllers and Keyboard windows drawn from the real machines, gamepads, a native debugger with Video, BASIC and FujiNet tabs, and built-in Help.
+        </p>
+      </description>
+    </release>
+  </releases>
 </component>
