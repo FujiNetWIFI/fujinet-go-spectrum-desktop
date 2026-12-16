@@ -265,11 +265,10 @@ static NSString *const kToolbarPower = @"zx.power";
     return (e && e[0]) ? ZxNsstr(e) : @"The machine is not running.";
 }
 
-/* The model selected in the settings (a snapshot may start another; the
- * session keeps the setting in step). */
+/* The model running now (a snapshot may switch it). */
 - (int)currentMachine
 {
-    const int m = zxsession_get_int(_session, "machine", ZX_MACHINE_48K);
+    const int m = zxsession_machine(_session);
     return m >= 0 && m < ZX_MACHINE_COUNT ? m : ZX_MACHINE_48K;
 }
 

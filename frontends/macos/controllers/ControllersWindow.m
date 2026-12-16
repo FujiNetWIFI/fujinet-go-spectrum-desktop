@@ -880,18 +880,18 @@ static void ZxDrawInk(NSString *text, NSRect r, CGFloat size, CGFloat minSize, N
                       NSFontWeightSemibold, _style, k->below_ink, NSTextAlignmentCenter);
     }
 
-    NSBezierPath *path = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(r, 0.5, 0.5) xRadius:4 yRadius:4];
-    [(on ? accent : ZxRgb(col[2])) setFill];
-    [path fill];
-    if (!on) ZxTopSheen(path, r, 0.4, 0.10);
-    [(on ? [NSColor whiteColor] : (picked ? accent : ZxRgb(col[3]))) setStroke];
-    path.lineWidth = on ? 2 : 1;
-    [path stroke];
-    if (k->latch) {
-        /* a latching key (CAPS LOCK, EXTEND MODE): a lamp's dot, lit while held */
-        const CGFloat d = 4.0;
-        [(lit ? accent : ZxRgba(0xFFFFFF, 0.18)) setFill];
-        [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(NSMaxX(r) - d - 3, NSMaxY(r) - d - 3, d, d)] fill];
+    /* a joined key (the L-shaped ENTER) has its face drawn once, in drawJoin */
+    BOOL joined = k->join >= 0;
+    for (int q = 0; q < _n && !joined; q++)
+        if (_caps[q].join == (int)(k - _caps)) joined = YES;
+    if (!joined) {
+        NSBezierPath *path = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(r, 0.5, 0.5) xRadius:4 yRadius:4];
+        [(on ? accent : ZxRgb(col[2])) setFill];
+        [path fill];
+        if (!on) ZxTopSheen(path, r, 0.4, 0.10);
+        [(on ? [NSColor whiteColor] : (picked ? accent : ZxRgb(col[3]))) setStroke];
+        path.lineWidth = on ? 2 : 1;
+        [path stroke];
     }
 
     const uint32_t textRgb = on ? 0x101820 : col[4];
@@ -969,8 +969,9 @@ static void ZxDrawInk(NSString *text, NSRect r, CGFloat size, CGFloat minSize, N
     (void)dimmed;
 }
 
-/* The L-shaped ENTER: the seam between its two caps is filled in the key's
- * colour, so it reads as one key. */
+/* The L-shaped ENTER is one key: both rects filled (the stem reaches down
+ * into the foot), the outline stroked round the pair, and the inside of the
+ * strokes covered again so no edge shows between the halves. */
 - (void)drawJoin:(int)i lit:(BOOL)lit colours:(const uint32_t *)col
 {
     const zx_keycap *a = &_caps[i];
@@ -978,12 +979,29 @@ static void ZxDrawInk(NSString *text, NSRect r, CGFloat size, CGFloat minSize, N
     if (j < 0 || j >= _n) return;
     const zx_keycap *b = &_caps[j];
     const NSRect ra = [self rectOfCap:a], rb = [self rectOfCap:b];
-    const CGFloat g = 0.1 * [self ku] + 1.5;
-    const NSRect seam = NSIntersectionRect(NSInsetRect(ra, -g, -g), NSInsetRect(rb, -g, -g));
-    if (NSIsEmptyRect(seam)) return;
-    const BOOL on = lit || [self selectedTarget:a->target];
-    [(on ? ZxRgb(ZXSESSION_ACCENT_RGB) : ZxRgb(col[2])) setFill];
-    NSRectFill(NSInsetRect(seam, 0.5, 0.5));
+    const BOOL on = lit || [self selectedTarget:a->target] || [self selectedTarget:b->target];
+    NSColor *face = on ? ZxRgb(ZXSESSION_ACCENT_RGB) : ZxRgb(col[2]);
+    NSColor *edge = on ? [NSColor whiteColor] : ZxRgb(col[3]);
+    NSBezierPath *pa = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(ra, 0.5, 0.5) xRadius:4 yRadius:4];
+    NSBezierPath *pb = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(rb, 0.5, 0.5) xRadius:4 yRadius:4];
+    [face setFill];
+    [pa fill];
+    [pb fill];
+    [edge setStroke];
+    pa.lineWidth = pb.lineWidth = on ? 2 : 1;
+    [pa stroke];
+    [pb stroke];
+    /* cover the strokes inside the union */
+    const CGFloat w = on ? 2.0 : 1.0;
+    [face setFill];
+    NSRectFill(NSInsetRect(ra, w, w));
+    NSRectFill(NSInsetRect(rb, w, w));
+    /* the seam where the halves meet or the stem ends over the foot */
+    const NSRect inter = NSIntersectionRect(NSInsetRect(ra, 0, -w), NSInsetRect(rb, 0, -w));
+    if (!NSIsEmptyRect(inter)) NSRectFill(NSInsetRect(inter, w, 0));
+    const NSRect interX = NSIntersectionRect(NSInsetRect(ra, -w, 0), NSInsetRect(rb, -w, 0));
+    if (!NSIsEmptyRect(interX)) NSRectFill(NSInsetRect(interX, 0, w));
+    if (!on) ZxTopSheen(pa, ra, 0.4, 0.10);
 }
 
 - (void)drawKeyboard
@@ -1039,9 +1057,9 @@ static void ZxDrawInk(NSString *text, NSRect r, CGFloat size, CGFloat minSize, N
                           NSTextAlignmentLeft);
         }
     }
-    for (int i = 0; i < _n; i++) [self drawCap:&_caps[i] lit:_lit[i] colours:col];
     for (int i = 0; i < _n; i++)
         if (_caps[i].join > i) [self drawJoin:i lit:_lit[i] colours:col];
+    for (int i = 0; i < _n; i++) [self drawCap:&_caps[i] lit:_lit[i] colours:col];
 }
 
 - (void)drawRect:(NSRect)dirty
@@ -1378,7 +1396,7 @@ static void ZxDrawInk(NSString *text, NSRect r, CGFloat size, CGFloat minSize, N
 
 - (int)machineNow
 {
-    const int m = zxsession_get_int(_session, "machine", ZX_MACHINE_48K);
+    const int m = zxsession_machine(_session);
     return m >= 0 && m < ZX_MACHINE_COUNT ? m : ZX_MACHINE_48K;
 }
 

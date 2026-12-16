@@ -171,7 +171,7 @@ static gboolean showing_bindings(void)
 
 static int machine_now(void)
 {
-    int m = zxsession_get_int(g_session, "machine", ZX_MACHINE_48K);
+    int m = zxsession_machine(g_session);
     return m >= 0 && m < ZX_MACHINE_COUNT ? m : ZX_MACHINE_48K;
 }
 

@@ -277,26 +277,19 @@ void MainWindow::syncToolBar()
     m_nmi->setEnabled(card);
 }
 
-/* The switch: another mode power-cycles the Spectrum by itself; the one
- * already selected but not running (SpectraNet left by holding the button)
- * is a power cycle, which starts it again. */
+/* The switch: the session power-cycles the Spectrum when the mode asked for
+ * is not the one running. */
 void MainWindow::setCardMode(int mode)
 {
-    const int chosen = zxsession_card_mode(m_session);
-    if (chosen == mode && (mode == ZX_CARD_OFF || zxsession_card_running_mode(m_session) == mode)) {
-        syncMenus();
-        return;
-    }
-    if (zxsession_card_mode(m_session) != mode) {
+    {
+        const int was = zxsession_card_running_mode(m_session);
         zxsession_set_card_mode(m_session, mode);
-        toast(QStringLiteral("%1: power cycled").arg(local(zx_card_mode_name(mode))));
+        if (was != mode) toast(QStringLiteral("%1: power cycled").arg(local(zx_card_mode_name(mode))));
         zxControllersRefresh();
         zxKeyboardRefresh();
         applyPicture();
         updateStatus();
         syncMenus();
-    } else {
-        restartSession();
     }
     syncToolBar();
 }
@@ -472,7 +465,7 @@ void MainWindow::buildMenus()
 /* The state of the checkable items. */
 void MainWindow::syncMenus()
 {
-    const int model = zxsession_get_int(m_session, "machine", ZX_MACHINE_48K);
+    const int model = zxsession_machine(m_session);
     for (int i = 0; i < ZX_MACHINE_COUNT; ++i) m_modelActions[i]->setChecked(i == model);
     const int cm = zxsession_card_mode(m_session);
     for (int i = 0; i < ZX_CARD_MODE_COUNT; ++i) m_cardActions[i]->setChecked(i == cm);
@@ -655,7 +648,7 @@ void MainWindow::pollGamepads()
 
 void MainWindow::updateStatus()
 {
-    const QString model = local(zx_machine_name(zxsession_get_int(m_session, "machine", ZX_MACHINE_48K)));
+    const QString model = local(zx_machine_name(zxsession_machine(m_session)));
     QString text;
     bool on = false;
     if (!zxsession_is_running(m_session)) {

@@ -9,6 +9,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -69,6 +70,30 @@ static void shot(const char *tag)
         fwrite(rgb, 1, 3, f);
     }
     fclose(f);
+}
+
+/* ---- calls from several threads at once ---- */
+
+#include <pthread.h>
+#include <stdatomic.h>
+
+static atomic_int s_calls_done;
+
+static int count_call(void *ctx)
+{
+    (void)ctx;
+    atomic_fetch_add(&s_calls_done, 1);
+    return 7;
+}
+
+static void *call_hammer(void *arg)
+{
+    int bad = 0;
+    (void)arg;
+    for (int i = 0; i < 300; i++)
+        if (zx_host_call(count_call, NULL) != 7)
+            bad++;
+    return (void *)(intptr_t)bad;
 }
 
 static void check(int ok, const char *what)
@@ -143,6 +168,28 @@ int main(void)
         check(wait_text("1982 Sinclair", 20, false), "48K again after the models");
         zx_host_reset(true);
         check(wait_text("1982 Sinclair", 20, false), "48K after a power cycle");
+        zx_host_stop();
+    }
+
+    /* four threads calling onto the host thread at once: every call runs and
+     * every caller gets its own result back (a shared completion counter once
+     * left a caller waiting forever) */
+    if (!only)
+    {
+        zx_host_opts_t o = opts_for(ZXH_MACHINE_48K, false);
+        pthread_t t[4];
+        intptr_t bad = 0;
+        zx_host_start(&o);
+        atomic_store(&s_calls_done, 0);
+        for (int i = 0; i < 4; i++)
+            pthread_create(&t[i], NULL, call_hammer, NULL);
+        for (int i = 0; i < 4; i++)
+        {
+            void *r;
+            pthread_join(t[i], &r);
+            bad += (intptr_t)r;
+        }
+        check(bad == 0 && atomic_load(&s_calls_done) == 1200, "1200 calls from four threads");
         zx_host_stop();
     }
 

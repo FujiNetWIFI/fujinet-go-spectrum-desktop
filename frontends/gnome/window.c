@@ -450,7 +450,7 @@ static gboolean update_status(gpointer user_data)
     char text[300], st[160], tape[160] = "", paste[64] = "";
     gboolean on = FALSE;
     int mode = zxsession_key_mode(self->session);
-    int machine = zxsession_get_int(self->session, "machine", ZX_MACHINE_48K);
+    int machine = zxsession_machine(self->session);
     int card = zxsession_card_mode(self->session);
     unsigned cs = zxsession_card_settings(self->session);
 
@@ -833,7 +833,7 @@ static void action_model(GSimpleAction *a, GVariant *value, gpointer user_data)
     if (m < 0 || m >= ZX_MACHINE_COUNT)
         return;
     g_simple_action_set_state(a, value);
-    if (m == zxsession_get_int(self->session, "machine", ZX_MACHINE_48K))
+    if (m == zxsession_machine(self->session))
         return;
     zxsession_set_int(self->session, "machine", m);
     restart_session(self);

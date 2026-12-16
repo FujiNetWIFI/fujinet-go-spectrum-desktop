@@ -694,6 +694,11 @@ The short forms are `s` (step), `o` (over), `g` and `go` (run), `bp` (break),
 `bl` (breaks), `p` (print), `r` (regs), `m` (mem), `d` (disasm), `input` (keys)
 and `sound` (ay); `?` is **help**.
 
+An address (after `break`, `bpr`, `bpw`, `bpa`, `bpin`, `bpout`, `runto`,
+`disasm`, `mem`, `poke`, `label` and `delete`) reads a bare number of one to
+four digits as hex, as the windows' address boxes do: `break 38` stops at
+`$0038`. Everywhere else (`print`, `step 10`) a bare number is decimal.
+
 Expressions take numbers as `$5C3A`, `0x5C3A`, `5C3Ah`, decimal `23610`,
 binary `%1010` and octal `o17`; the registers `a f b c d e h l af bc de hl ix
 iy sp pc i r`, the alternates `af'` `bc'` `de'` `hl'`, and the flags `sf zf hf

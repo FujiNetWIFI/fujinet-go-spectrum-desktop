@@ -240,6 +240,10 @@ public:
     void pollHeld()
     {
         bool changed = false;
+        if (zxsession_machine(m_session) != m_machineShown) {
+            load();
+            changed = true;
+        }
         for (int i = 0; i < m_n; ++i) {
             const zx_control &c = m_layout[i];
             const char on = c.target >= 0 && c.target < ZX_TARGET_SYSACT(0) && zxsession_target_held(m_session, c.target) != 0;
@@ -376,7 +380,7 @@ protected:
 private:
     enum Hold { None, Part, Stick };
 
-    int machine() const { return zxsession_get_int(m_session, "machine", ZX_MACHINE_48K); }
+    int machine() const { return zxsession_machine(m_session); }
 
     /* the card's mode as the switch shows it: -1 no card */
     int cardMode() const
@@ -392,6 +396,7 @@ private:
         m_layout = zxsession_controls_layout(m_session, machine(), &m_n, &w, &h);
         m_lit.assign((size_t)m_n, 0);
         m_cardShown = cardMode();
+        m_machineShown = machine();
         m_layoutH = h;
         setFixedSize(qCeil(w * kUnit) + 2 * kPadX, kTop + qCeil(h * kUnit) + kCombo + kBottom);
         /* the interface boxes sit under each joystick */
@@ -684,11 +689,11 @@ private:
         if (mode >= 0) {
             const QRectF knob = (mode == ZX_CARD_SPECTRANET ? right : left).adjusted(2, 2, -2, -2);
             p.setPen(QPen(held ? zxAccentDarkColor() : QColor(0x7A, 0x7C, 0x82), 1));
-            p.setBrush(held ? zxAccentColor() : (mode == ZX_CARD_SPECTRANET ? zxAccentColor() : QColor(0xC8, 0xCA, 0xCE)));
+            p.setBrush(zxAccentColor());
             p.drawRoundedRect(knob, knob.height() / 2, knob.height() / 2);
         }
         const QFont f = scaledFont(font(), 0.66, true);
-        p.setPen(mode == ZX_CARD_FUJINET ? QColor(0x10, 0x10, 0x12) : (mode < 0 ? QColor(0x70, 0x70, 0x70) : QColor(0xD0, 0xD0, 0xD0)));
+        p.setPen(mode == ZX_CARD_FUJINET ? zxAccentInk() : (mode < 0 ? QColor(0x70, 0x70, 0x70) : QColor(0xD0, 0xD0, 0xD0)));
         drawFitted(p, left.adjusted(4, 0, -2, 0), QStringLiteral("FujiNet"), f);
         p.setPen(mode == ZX_CARD_SPECTRANET ? zxAccentInk() : (mode < 0 ? QColor(0x70, 0x70, 0x70) : QColor(0xD0, 0xD0, 0xD0)));
         drawFitted(p, right.adjusted(2, 0, -4, 0), QStringLiteral("SpectraNet"), f);
@@ -850,6 +855,7 @@ private:
     std::vector<char> m_lit;
     QComboBox *m_joyBox[ZX_PLAYERS] = {};
     int m_cardShown = -2;
+    int m_machineShown = -1;
     bool m_showBindings = false;
     int m_map = -2;
     Hold m_hold = None;

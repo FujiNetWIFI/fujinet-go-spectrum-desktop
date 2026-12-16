@@ -347,6 +347,25 @@ int zxbp_describe(zxdebug *d, const zxdebug_breakpoint *b, char *dst,
     if (!dst || dstsz <= 0) return 0;
     dst[0] = '\0';
     if (!b) return 0;
+    if (b->type == ZXDEBUG_BP_BASIC) {
+        len = snprintf(dst, (size_t)dstsz, "BASIC line %u", b->start);
+        if (len < dstsz && b->condition[0])
+            len += snprintf(dst + len, (size_t)(dstsz - len), "  if %s", b->condition);
+        return len < dstsz ? len : dstsz - 1;
+    }
+    if (b->type == ZXDEBUG_BP_PORT_IN || b->type == ZXDEBUG_BP_PORT_OUT) {
+        const char *kind = b->type == ZXDEBUG_BP_PORT_IN ? "Port in" : "Port out";
+        const char *name = zxdebug_port_name(b->start);
+        if (b->start == b->end)
+            len = snprintf(dst, (size_t)dstsz, "%s  $%04X", kind, b->start);
+        else
+            len = snprintf(dst, (size_t)dstsz, "%s  $%04X-$%04X", kind, b->start, b->end);
+        if (len < dstsz && name && b->start == b->end)
+            len += snprintf(dst + len, (size_t)(dstsz - len), " (%s)", name);
+        if (len < dstsz && b->condition[0])
+            len += snprintf(dst + len, (size_t)(dstsz - len), "  if %s", b->condition);
+        return len < dstsz ? len : dstsz - 1;
+    }
     if ((b->type & ZXDEBUG_BP_ACCESS) == ZXDEBUG_BP_ACCESS)
         snprintf(kinds, sizeof kinds, "Access");
     else if (b->type & ZXDEBUG_BP_READ)

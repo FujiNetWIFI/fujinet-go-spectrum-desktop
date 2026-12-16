@@ -75,6 +75,9 @@ typedef struct {
 } zxm_state;
 void zxm_state_get(zxm_state *out);
 
+/* FUSE's picture as drawn so far (palette indices), and its size. */
+const uint8_t *zxm_framebuffer(int *w, int *h);
+
 /* A bank's 16K as stored (NULL when the machine has no such bank). */
 const uint8_t *zxm_ram_bank(int bank);
 

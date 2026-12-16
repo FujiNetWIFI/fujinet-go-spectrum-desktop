@@ -78,6 +78,8 @@ static const char *help_text =
     "watch [space] [expr|lo-hi]  add to / list the watch list; unwatch <n|all>\n"
     "find [space] [hex] <bytes> | find [space] text <string>   search a stopped space\n"
     "save <dis|mem|ram|scr|screen|text|basic|regs> <file>\n"
+    "Addresses (break, bp*, runto, disasm, mem, poke, label, delete) read a bare 1-4 digit\n"
+    "number as hex: break 38 is $0038. Elsewhere (print, step n) it is decimal.\n"
     "Expressions: $5C3A 0x5C3A 5C3Ah 23610 %1010 o17; registers a f b c d e h l af bc de hl\n"
     "ix iy sp pc i r af' bc' de' hl', flags sf zf hf pf nf cf; [addr] a CPU byte, w[addr] a\n"
     "little-endian word, cpu[] ram[] rom[] card[] the four spaces; labels and system variables\n"
@@ -121,6 +123,22 @@ static int eval(zxdebug *d, outbuf *obuf, const char *text, long *val)
     return 0;
 }
 
+/* An address argument: a bare 1-4 digit token is hex, as in the windows'
+ * address boxes ("break 38" is $0038), unless it names a label; anything
+ * else is an expression ($38, 0x38, 56 needs a sign of its base there). */
+static int eval_addr(zxdebug *d, outbuf *obuf, const char *text, long *val)
+{
+    size_t n = strlen(text), i;
+    for (i = 0; i < n && isxdigit((unsigned char)text[i]); i++)
+        ;
+    if (n >= 1 && n <= 4 && i == n && zxdebug_label_address(d, text) < 0)
+    {
+        *val = strtol(text, NULL, 16);
+        return 0;
+    }
+    return eval(d, obuf, text, val);
+}
+
 /* "<addr>" or "<addr>-<end>" */
 static int range(zxdebug *d, outbuf *obuf, char *tok, long *first, long *last)
 {
@@ -128,11 +146,11 @@ static int range(zxdebug *d, outbuf *obuf, char *tok, long *first, long *last)
     if (dash)
     {
         *dash = '\0';
-        if (eval(d, obuf, tok, first) || eval(d, obuf, dash + 1, last))
+        if (eval_addr(d, obuf, tok, first) || eval_addr(d, obuf, dash + 1, last))
             return -1;
         return 0;
     }
-    if (eval(d, obuf, tok, first))
+    if (eval_addr(d, obuf, tok, first))
         return -1;
     *last = *first;
     return 0;
@@ -335,7 +353,7 @@ int zxdebug_command(zxdebug *d, const char *command, char *dst, int dstsz)
     else if (!strcmp(cmd, "runto"))
     {
         char *tok = next_tok(&cur);
-        if (!tok || eval(d, &obuf, tok, &val))
+        if (!tok || eval_addr(d, &obuf, tok, &val))
             return obuf.len;
         zxdebug_run_to(d, (uint16_t)val);
     }
@@ -396,7 +414,7 @@ int zxdebug_command(zxdebug *d, const char *command, char *dst, int dstsz)
             for (int idx = 0; idx < num; idx++)
                 if (bpts[idx].id == bpid)
                     found = 1;
-            if (!found && !is_id && !strcmp(cmd, "delete") && eval(d, &obuf, tok, &val) == 0)
+            if (!found && !is_id && !strcmp(cmd, "delete") && eval_addr(d, &obuf, tok, &val) == 0)
             {
                 for (int idx = 0; idx < num; idx++)
                     if ((bpts[idx].type & ZXDEBUG_BP_EXEC) && val >= bpts[idx].start && val <= bpts[idx].end)
@@ -463,7 +481,7 @@ int zxdebug_command(zxdebug *d, const char *command, char *dst, int dstsz)
         }
         lentok = next_tok(&cur);
         aux = 64;
-        if (!tok || eval(d, &obuf, tok, &val) || (lentok && eval(d, &obuf, lentok, &aux)))
+        if (!tok || eval_addr(d, &obuf, tok, &val) || (lentok && eval(d, &obuf, lentok, &aux)))
         {
             if (!tok)
                 out(&obuf, "usage: mem [cpu|ram|rom|card] <addr> [len]\n");
@@ -487,7 +505,7 @@ int zxdebug_command(zxdebug *d, const char *command, char *dst, int dstsz)
             space = space_by_name(tok);
             tok = next_tok(&cur);
         }
-        if (!tok || eval(d, &obuf, tok, &val))
+        if (!tok || eval_addr(d, &obuf, tok, &val))
         {
             if (!tok)
                 out(&obuf, "usage: poke [cpu|ram|card] <addr> <v...>\n");
@@ -575,7 +593,7 @@ int zxdebug_command(zxdebug *d, const char *command, char *dst, int dstsz)
     else if (!strcmp(cmd, "label"))
     {
         char *tok = next_tok(&cur), *lname = next_tok(&cur);
-        if (!tok || eval(d, &obuf, tok, &val))
+        if (!tok || eval_addr(d, &obuf, tok, &val))
             return obuf.len;
         zxdebug_set_label(d, (uint16_t)(val & 0xffff), lname);
     }
@@ -595,7 +613,7 @@ int zxdebug_command(zxdebug *d, const char *command, char *dst, int dstsz)
         zxdebug_cpu_get(d, &cpu);
         val = cpu.pc;
         aux = 16;
-        if ((tok && eval(d, &obuf, tok, &val)) || (cnttok && eval(d, &obuf, cnttok, &aux)))
+        if ((tok && eval_addr(d, &obuf, tok, &val)) || (cnttok && eval(d, &obuf, cnttok, &aux)))
             return obuf.len;
         if (aux > 64)
             aux = 64;

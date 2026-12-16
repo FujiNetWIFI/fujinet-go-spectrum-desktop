@@ -163,44 +163,54 @@ static atomic_bool s_parked;             /* the debugger holds the machine */
 
 static pthread_mutex_t s_call_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t s_call_cond = PTHREAD_COND_INITIALIZER;
-static int (*s_call_fn)(void *);
-static void *s_call_ctx;
-static int s_call_result;
-static unsigned s_call_seq, s_call_done;
+
+/* One call in flight, its result and its completion its own: a caller never
+ * reads another call's (a shared "last done" counter lost a completion when
+ * two callers' calls both finished before the first one woke). */
+typedef struct {
+    int (*fn)(void *);
+    void *ctx;
+    int result;
+    bool done;
+} host_call_t;
+static host_call_t *s_call;
 
 int zx_host_call(int (*fn)(void *ctx), void *ctx)
 {
-    int result;
+    host_call_t call = {fn, ctx, -1, false};
     if (t_on_thread)
         return fn(ctx);
     if (!atomic_load(&s_thread_up) || atomic_load(&s_parked))
         return -1;
     pthread_mutex_lock(&s_call_lock);
-    while (s_call_fn)
+    while (s_call && atomic_load(&s_thread_up))
         pthread_cond_wait(&s_call_cond, &s_call_lock);
-    s_call_fn = fn;
-    s_call_ctx = ctx;
-    unsigned want = ++s_call_seq;
-    while (s_call_done != want && atomic_load(&s_thread_up))
+    if (!atomic_load(&s_thread_up))
+    {
+        pthread_mutex_unlock(&s_call_lock);
+        return -1;
+    }
+    s_call = &call;
+    while (!call.done && atomic_load(&s_thread_up))
         pthread_cond_wait(&s_call_cond, &s_call_lock);
-    result = s_call_done == want ? s_call_result : -1;
+    if (!call.done && s_call == &call)
+        s_call = NULL;                   /* the thread went away: withdraw it */
     pthread_mutex_unlock(&s_call_lock);
-    return result;
+    return call.done ? call.result : -1;
 }
 
 static void take_calls(void)
 {
     pthread_mutex_lock(&s_call_lock);
-    if (s_call_fn)
+    if (s_call)
     {
-        int (*fn)(void *) = s_call_fn;
-        void *ctx = s_call_ctx;
+        host_call_t *call = s_call;
         pthread_mutex_unlock(&s_call_lock);
-        int r = fn(ctx);
+        const int r = call->fn(call->ctx);
         pthread_mutex_lock(&s_call_lock);
-        s_call_result = r;
-        s_call_fn = NULL;
-        s_call_done = s_call_seq;
+        call->result = r;
+        call->done = true;
+        s_call = NULL;
         pthread_cond_broadcast(&s_call_cond);
     }
     pthread_mutex_unlock(&s_call_lock);

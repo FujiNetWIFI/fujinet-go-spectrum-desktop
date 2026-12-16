@@ -143,6 +143,7 @@ public:
 
     void pollHeld()
     {
+        if (zx_keyboard_style_for(zxsession_machine(m_session)) != m_style) reload();
         bool changed = false;
         for (int i = 0; i < m_n; ++i) {
             const char on = held(m_caps[i]);
@@ -273,7 +274,7 @@ protected:
 private:
     void load()
     {
-        m_style = zx_keyboard_style_for(zxsession_get_int(m_session, "machine", ZX_MACHINE_48K));
+        m_style = zx_keyboard_style_for(zxsession_machine(m_session));
         float w = 0, h = 0;
         m_caps = zxsession_keyboard_layout(m_style, &m_n, &w, &h);
         m_unit = qMin(58.0, 900.0 / w);
@@ -391,13 +392,15 @@ private:
             /* the seam: the upper half's width carried down over the lower's top */
             const QRectF &up = r.top() <= o.top() ? r : o;
             const QRectF &low = r.top() <= o.top() ? o : r;
-            shape.addRect(QRectF(up.left(), up.bottom() - 2 * rad, up.width(), (low.top() - up.bottom()) + 4 * rad));
+            QPainterPath seam;
+            seam.addRect(QRectF(up.left(), up.bottom() - 2 * rad, up.width(), (low.top() - up.bottom()) + 4 * rad));
+            shape = shape.united(seam);
         }
         p.setPen(QPen(on ? zxAccentDarkColor() : edge, 1.4));
         p.setBrush(face);
         if (joined) {
             /* both halves drawn as one: the outline of the union only */
-            p.drawPath(shape.simplified());
+            p.drawPath(shape);
         } else {
             p.drawRoundedRect(r, rad, rad);
         }
@@ -464,11 +467,6 @@ private:
             const qreal bs = r.width() * 0.22;
             paintBlock(p, QRectF(r.right() - bs - 3, r.top() + 3, bs, bs), c.block == ZX_BLOCK_EMPTY ? 0 : c.block,
                        on ? zxAccentInk() : keyText);
-        }
-        if (c.latch) {
-            p.setPen(Qt::NoPen);
-            p.setBrush(on ? zxAccentDarkColor() : QColor(255, 255, 255, 90));
-            p.drawRoundedRect(QRectF(r.center().x() - r.width() * 0.18, r.bottom() - 3.5, r.width() * 0.36, 2), 1, 1);
         }
     }
 

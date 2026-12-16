@@ -786,6 +786,14 @@ static void hook(zxdebug *d)
     if (!d->video)
         d->video = zxdebug_video_new();
     zxdebug_video_reset(d->video);
+    {
+        /* attaching stops the machine at once: the Display view starts from
+         * FUSE's picture as it stands, not from black */
+        int w = 0, h = 0;
+        const uint8_t *fb = zxm_framebuffer(&w, &h);
+        if (fb)
+            zxdebug_video_frame(d->video, fb, w, h);
+    }
     d->io_total = 0;
     {
         zxm_regs r;

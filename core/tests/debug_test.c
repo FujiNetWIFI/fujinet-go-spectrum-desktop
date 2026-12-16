@@ -177,6 +177,17 @@ int main(void)
 
     /* ---- attach stops it ---- */
     CHECK(STOPS(zxdebug_attach(dbg), 3000), "attach stops the machine");
+    {
+        /* the Display view shows the screen at once, before a frame passes:
+         * the copyright line's ink is somewhere in the bottom row */
+        static uint32_t px[ZXDEBUG_VIEW_MAX_PIXELS];
+        int w, h, ink = 0;
+        zxdebug_video_view(dbg, ZXDEBUG_VIEW_FRAME, 0, 1, px, ZXDEBUG_VIEW_MAX_PIXELS, &w, &h);
+        for (int y = 24 + 184; y < 24 + 192; y++)
+            for (int x = 32; x < 32 + 256; x++)
+                ink += (px[y * w + x] & 0xFFFFFF) == 0;
+        CHECK(ink > 50, "the Display view has the copyright line at attach (%d ink dots)", ink);
+    }
     CHECK(strstr(why(), "stopped") != NULL, "reason: %s", why());
     CHECK(zxdebug_is_attached(dbg), "attached");
     const zxdebug_cpu rom = cpu();        /* where 48 BASIC was: put back before typing */
@@ -403,6 +414,10 @@ int main(void)
     CHECK(strstr(out, "PC=") && strstr(out, "AF'="), "regs:\n%s", out);
     zxdebug_command(dbg, "disasm 0 2", out, sizeof out);
     CHECK(strstr(out, "0000") && strstr(out, "DI"), "disasm:\n%s", out);
+    zxdebug_command(dbg, "disasm 38 1", out, sizeof out);
+    CHECK(strstr(out, "0038") != NULL, "a bare address is hex:\n%s", out);
+    zxdebug_command(dbg, "disasm LD_BYTES 1", out, sizeof out);
+    CHECK(strstr(out, "0556") != NULL, "a label is an address:\n%s", out);
     zxdebug_command(dbg, "print w[$8008] + 1", out, sizeof out);
     CHECK(strstr(out, "$8021"), "print:\n%s", out);
     zxdebug_command(dbg, "print hl == w[$5C5D] || 1", out, sizeof out);
@@ -410,8 +425,9 @@ int main(void)
     zxdebug_command(dbg, "mem rom 0 8", out, sizeof out);
     CHECK(strstr(out, "F3 AF"), "mem rom:\n%s", out);
     zxdebug_command(dbg, "bpout $FE", out, sizeof out);
+    zxdebug_command(dbg, "bline 20", out, sizeof out);
     zxdebug_command(dbg, "breaks", out, sizeof out);
-    CHECK(strstr(out, "#") != NULL, "breaks:\n%s", out);
+    CHECK(strstr(out, "Port out  $00FE") && strstr(out, "BASIC line 20"), "breaks:\n%s", out);
     zxdebug_command(dbg, "clear", out, sizeof out);
     zxdebug_completions(dbg, "dis", out, sizeof out);
     CHECK(strstr(out, "disasm") && strstr(out, "disable"), "completions:\n%s", out);

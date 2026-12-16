@@ -16,6 +16,7 @@
 
 #include "zxdebug.h"
 #include "card.h"
+#include "fngo_fuse.h"
 #include "host.h"
 
 #include "machine.h"
@@ -57,6 +58,11 @@ static int rom_count(void)
     if (is_plus3())
         return 4;
     return is_128() ? 2 : 1;
+}
+
+const uint8_t *zxm_framebuffer(int *w, int *h)
+{
+    return fngo_fuse_framebuffer(w, h);
 }
 
 /* The RAM space puts bank n at n * 16K; the 48K's three banks are 5, 2, 0 at

@@ -87,7 +87,7 @@ protected:
     }
 
 private:
-    static constexpr int kW = 88, kH = 22, kTitleH = 18, kHead = 76;
+    static constexpr int kW = 100, kH = 22, kTitleH = 18, kHead = 76;
     uint8_t m_matrix[8] = {};
     uint8_t m_select = 0xFF;
 };

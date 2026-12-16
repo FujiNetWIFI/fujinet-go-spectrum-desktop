@@ -136,6 +136,27 @@ private slots:
         m_tabs->setCurrentIndex(0);
     }
 
+    /* With a real engine behind the window (not the layout stub): the machine
+     * is stopped on attach, the Disassembly marks the PC, and a register edit
+     * lands in the CPU. */
+    void realEngine()
+    {
+        if (!m_d) QSKIP("the layout stub has no engine");
+        QTRY_VERIFY_WITH_TIMEOUT(zxdebug_is_stopped(m_d), 3000);
+        m_tabs->setCurrentIndex(1);
+        QPlainTextEdit *dis = nullptr;
+        for (QPlainTextEdit *v : m_tabs->widget(1)->findChildren<QPlainTextEdit *>()) dis = v;
+        QVERIFY(dis);
+        QTRY_VERIFY_WITH_TIMEOUT(dis->toPlainText().contains(QLatin1Char('>')), 3000);
+        QLineEdit *a = regEntry(QStringLiteral("The accumulator"));
+        QVERIFY(a);
+        a->setText(QStringLiteral("5A"));
+        QTest::keyClick(a, Qt::Key_Return);
+        zxdebug_cpu c = {};
+        QTRY_VERIFY_WITH_TIMEOUT((zxdebug_cpu_get(m_d, &c), (c.af >> 8) == 0x5A), 2000);
+        m_tabs->setCurrentIndex(0);
+    }
+
     void toolbar()
     {
         for (const char *label : { "Stop (F5)", "Run (F5)", "Step (F7)", "Step Over", "Step Out", "Run to Cursor",

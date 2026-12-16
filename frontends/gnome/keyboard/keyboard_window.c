@@ -67,7 +67,7 @@ static void set_map_state(int state);
 
 static int machine_now(void)
 {
-    int m = zxsession_get_int(g_session, "machine", ZX_MACHINE_48K);
+    int m = zxsession_machine(g_session);
     return m >= 0 && m < ZX_MACHINE_COUNT ? m : ZX_MACHINE_48K;
 }
 
@@ -266,21 +266,27 @@ static void plate_legends(cairo_t *cr, GtkWidget *wd, const zx_keycap *k, double
 static void draw_key(cairo_t *cr, GtkWidget *wd, int i, KeyState st)
 {
     const zx_keycap *k = &g_caps[i];
-    const double x = px_x(k->x), y = px_y(k->y), w = k->w * U, h = k->h * U;
+    const zx_keycap *other = k->join >= 0 && k->join < g_ncaps ? &g_caps[k->join] : NULL;
+    double x, y, w, h;
     const gboolean lit = st.held || st.selected;
     const gboolean rubber = g_style == ZX_KBD_RUBBER;
-    const gboolean joined = k->join >= 0;
     const double lift = lit ? 1 : 3;
     const double oy = lit ? 2 : 0;
     const double pad = 3;
     guint32 face = c_key, ink = c_text;
-    cairo_pattern_t *g;
     char bound[40] = "";
+    const zx_keycap *rects[2];
+    int nr, r;
 
-    if (!rubber && !k->stacked)
-        ;
-    else if (rubber)
-        plate_legends(cr, wd, k, x, y, w, h);
+    /* the two caps of one key (the L-shaped ENTER) are drawn once, as a union */
+    if (other && k->join < i)
+        return;
+    rects[0] = k;
+    rects[1] = other;
+    nr = other ? 2 : 1;
+
+    if (rubber)
+        plate_legends(cr, wd, k, px_x(k->x), px_y(k->y), k->w * U, k->h * U);
 
     if (lit) {
         face = COL_ACCENT;
@@ -288,24 +294,40 @@ static void draw_key(cairo_t *cr, GtkWidget *wd, int i, KeyState st)
     } else if (st.hot) {
         face = mix(c_key, 0xFFFFFF, 0.14);
     }
-    rrect(cr, x, y + 2, w, h - 2, rubber ? 7 : 4);
-    rgb(cr, mix(c_edge, 0x000000, 0.4));
-    cairo_fill(cr);
-    g = cairo_pattern_create_linear(0, y, 0, y + h - lift);
-    set_rgb_stop(g, 0, joined ? face : mix(face, 0xFFFFFF, 0.14));
-    set_rgb_stop(g, 0.5, face);
-    set_rgb_stop(g, 1, face);
-    rrect(cr, x, y + oy, w, h - lift, rubber ? 7 : 4);
-    cairo_set_source(cr, g);
-    if (joined) {
+    /* edge pass: every rect grown a pixel in the edge colour, then the faces
+     * over them, so the outline runs around the union and not between */
+    for (r = 0; r < nr; r++) {
+        const zx_keycap *q = rects[r];
+        const double qx = px_x(q->x), qy = px_y(q->y), qw = q->w * U, qh = q->h * U;
+        const double eh = other && q->y < other->y ? (other->y - q->y) * U + 4 : qh;
+        rrect(cr, qx - 1, qy + 1, qw + 2, eh, rubber ? 7 : 4);
+        rgb(cr, mix(c_edge, 0x000000, 0.4));
         cairo_fill(cr);
-    } else {
-        cairo_fill_preserve(cr);
-        rgb(cr, k->latch ? mix(c_edge, COL_ACCENT, 0.55) : c_edge);
-        cairo_set_line_width(cr, k->latch ? 1.8 : 1);
-        cairo_stroke(cr);
     }
-    cairo_pattern_destroy(g);
+    for (r = 0; r < nr; r++) {
+        const zx_keycap *q = rects[r];
+        const double qx = px_x(q->x), qy = px_y(q->y), qw = q->w * U, qh = q->h * U;
+        const double fh = other && q->y < other->y ? (other->y - q->y) * U + 4 : qh - lift;
+        cairo_pattern_t *g = cairo_pattern_create_linear(0, qy, 0, qy + fh);
+        set_rgb_stop(g, 0, other ? face : mix(face, 0xFFFFFF, 0.14));
+        set_rgb_stop(g, 0.5, face);
+        set_rgb_stop(g, 1, face);
+        rrect(cr, qx, qy + oy, qw, fh, rubber ? 7 : 4);
+        cairo_set_source(cr, g);
+        if (other) {
+            cairo_fill(cr);
+        } else {
+            cairo_fill_preserve(cr);
+            rgb(cr, c_edge);
+            cairo_set_line_width(cr, 1);
+            cairo_stroke(cr);
+        }
+        cairo_pattern_destroy(g);
+    }
+    /* the legends go on the cap that has them (ENTER in the foot) */
+    if (other && (!k->main || !*k->main))
+        k = other;
+    x = px_x(k->x); y = px_y(k->y); w = k->w * U; h = k->h * U;
     if (k->stacked && !lit) {
         /* the dish the main legends sit in */
         rrect(cr, x + 3, y + h * 0.40, w - 6, h * 0.52, 7);

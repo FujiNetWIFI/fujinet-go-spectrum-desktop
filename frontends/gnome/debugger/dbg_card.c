@@ -19,7 +19,7 @@
 #include <string.h>
 
 #define IO_MAX 400
-#define CELL_W 90
+#define CELL_W 112
 #define CELL_H 22
 #define LABEL_W 56
 
@@ -245,6 +245,7 @@ static GtkWidget *mono_text(GtkLabel **out)
     gtk_label_set_xalign(GTK_LABEL(l), 0);
     gtk_label_set_yalign(GTK_LABEL(l), 0);
     gtk_label_set_selectable(GTK_LABEL(l), TRUE);
+    gtk_widget_set_focusable(l, FALSE);
     gtk_label_set_wrap(GTK_LABEL(l), TRUE);
     gtk_label_set_width_chars(GTK_LABEL(l), 60);
     gtk_label_set_max_width_chars(GTK_LABEL(l), 110);
