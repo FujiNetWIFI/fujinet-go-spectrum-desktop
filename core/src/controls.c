@@ -165,7 +165,9 @@ static void build(int machine, const int types[ZX_PLAYERS])
 
     /* the case strip */
     add(ZX_CTL_CASE, "", -1, -1, 0, 0.0f, 0.0f, W, 3.0f);
-    add(ZX_CTL_BADGE, badge_for(machine), -1, -1, 0, 0.5f, 0.35f, 6.0f, 0.9f);
+    /* the 128's "ZX Spectrum +  128K" needs the room up to its rainbow */
+    add(ZX_CTL_BADGE, badge_for(machine), -1, -1, 0, 0.5f, 0.35f,
+        machine == ZX_MACHINE_128K ? 7.9f : 6.0f, 0.9f);
     switch (machine)
     {
     case ZX_MACHINE_128K:
