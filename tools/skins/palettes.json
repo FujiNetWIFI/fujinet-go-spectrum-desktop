@@ -1,0 +1,35 @@
+{
+ "_source": "fujinet-go-all/controllers-port/DESIGN-spectrum.md: the draw values beside the photo samples (sections 1.1, 2, 4).",
+ "rubber": {
+  "body": "1A1B17", "plate": "181916", "key": "607E76", "key_edge": "46605A", "key_text": "E8EEE6",
+  "inks": {"red": "D4442F", "green": "74B248", "blue": "2F608B", "magenta": "A23C8C", "cyan": "55C9DB",
+           "yellow": "D9CD55", "black_on_white": "101010", "white_on_black": "E8EEE6"},
+  "left": 0.5, "right": 0.5, "top": 1.55, "bottom": 0.55, "row_pitch": 1.75, "key_offset": 0.5, "key_h": 0.8,
+  "badge": "ZX Spectrum",
+  "rainbow": {"x_from_right": 2.35, "w": 1.7, "h": 3.6, "lean": 2.08}
+ },
+ "plus": {
+  "body": "2A2A2C", "plate": "2A2A2C", "key": "202022", "key_edge": "141416", "key_text": "FFFCF6",
+  "inks": {"red": "FFFCF6", "green": "FFFCF6", "blue": "FFFCF6", "magenta": "FFFCF6", "cyan": "FFFCF6",
+           "yellow": "FFFCF6", "black_on_white": "202022", "white_on_black": "FFFCF6"},
+  "left": 0.5, "right": 2.4, "top": 1.0, "bottom": 0.5, "row_pitch": 1.0, "key_offset": 0.04, "key_h": 0.92,
+  "badge": "ZX Spectrum +",
+  "rainbow": {"x_from_right": 1.9, "w": 1.2, "h": 1.1, "lean": 0.29}
+ },
+ "plus2": {
+  "body": "6B6D72", "plate": "616261", "key": "6F7279", "key_edge": "5A5C62", "key_text": "E6E4DF",
+  "inks": {"red": "E6E4DF", "green": "E6E4DF", "blue": "E6E4DF", "magenta": "E6E4DF", "cyan": "E6E4DF",
+           "yellow": "E6E4DF", "black_on_white": "6F7279", "white_on_black": "E6E4DF"},
+  "left": 0.5, "right": 0.5, "top": 1.0, "bottom": 0.5, "row_pitch": 1.0, "key_offset": 0.05, "key_h": 0.9,
+  "badge": "sinclair",
+  "rainbow": null
+ },
+ "plus3": {
+  "body": "1C1C1E", "plate": "1C1C1E", "key": "25272A", "key_edge": "151618", "key_text": "F2F4F6",
+  "inks": {"red": "F2F4F6", "green": "F2F4F6", "blue": "F2F4F6", "magenta": "F2F4F6", "cyan": "F2F4F6",
+           "yellow": "F2F4F6", "black_on_white": "25272A", "white_on_black": "F2F4F6"},
+  "left": 0.5, "right": 0.5, "top": 1.0, "bottom": 0.5, "row_pitch": 1.0, "key_offset": 0.05, "key_h": 0.9,
+  "badge": "sinclair",
+  "rainbow": null
+ }
+}

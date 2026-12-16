@@ -66,7 +66,7 @@ option(ZX_CORE_ONLY "Build only the emulator and its machine-level tests (no deb
 set(ZX_DEBUGGER_SOURCES)
 if(NOT ZX_CORE_ONLY AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/debugger/debugger.c")
   foreach(_f debugger.c expr.c fujitrace.c prompt.c symbols.c symbols_builtin.c vidview.c
-             memtools.c vidtab.c z80dasm.c basicview.c)
+             memtools.c vidtab.c z80dasm.c basicview.c zxmach.c)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/debugger/${_f}")
       list(APPEND ZX_DEBUGGER_SOURCES debugger/${_f})
     endif()

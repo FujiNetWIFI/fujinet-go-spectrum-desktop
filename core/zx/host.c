@@ -159,6 +159,8 @@ static void run_lock_take(void)
 
 /* ---- calls onto the host thread ---- */
 
+static atomic_bool s_parked;             /* the debugger holds the machine */
+
 static pthread_mutex_t s_call_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t s_call_cond = PTHREAD_COND_INITIALIZER;
 static int (*s_call_fn)(void *);
@@ -171,7 +173,7 @@ int zx_host_call(int (*fn)(void *ctx), void *ctx)
     int result;
     if (t_on_thread)
         return fn(ctx);
-    if (!atomic_load(&s_thread_up))
+    if (!atomic_load(&s_thread_up) || atomic_load(&s_parked))
         return -1;
     pthread_mutex_lock(&s_call_lock);
     while (s_call_fn)
@@ -302,9 +304,35 @@ static void frame_publish_indices(const uint8_t *idx, int iw, int ih)
     pthread_mutex_unlock(&s_cb_lock);
 }
 
+static zx_host_frame_hook s_dbg_frame;
+static void *s_dbg_frame_ctx;
+
+void zx_host_set_debug_frame_hook(zx_host_frame_hook fn, void *ctx)
+{
+    s_dbg_frame_ctx = ctx;
+    s_dbg_frame = fn;
+}
+
+void zx_host_set_parked(bool parked)
+{
+    atomic_store(&s_parked, parked);
+}
+
+bool zx_host_parked(void)
+{
+    return atomic_load(&s_parked);
+}
+
+int zx_host_machine(void)
+{
+    return atomic_load(&s_thread_up) ? s_opts.machine : -1;
+}
+
 void zxhost_fuse_frame(const uint8_t *indices, int w, int h)
 {
     atomic_fetch_add(&s_frames, 1);
+    if (s_dbg_frame)
+        s_dbg_frame(s_dbg_frame_ctx, indices, w, h);
     frame_publish_indices(indices, w, h);
 }
 

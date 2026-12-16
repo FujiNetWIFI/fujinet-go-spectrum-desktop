@@ -56,6 +56,14 @@ void zx_keyboard_colours(int style, uint32_t *body, uint32_t *plate, uint32_t *k
     if (key_text) *key_text = p->key_text;
 }
 
+uint32_t zx_ink_rgb(int style, int ink)
+{
+    const zx_kbd_palette *p = zx_kbd_palette_for(style);
+    if (ink < 0 || ink > ZX_INK_WHITE_ON_BLACK)
+        ink = ZX_INK_TEXT;
+    return p->inks[ink];
+}
+
 static void build(int style)
 {
     built_style *b = &g_styles[style];
@@ -82,6 +90,13 @@ static void build(int style)
         c->target = e[i].t1 >= 0 ? e[i].t1 : -1;
         c->target2 = e[i].t2 >= 0 ? e[i].t2 : -1;
         c->latch = e[i].latch;
+        c->main_ink = e[i].main_ink;
+        c->symbol_ink = e[i].symbol_ink;
+        c->colour = e[i].colour;
+        c->colour_ink = e[i].colour_ink;
+        c->block = e[i].block;
+        c->stacked = e[i].stacked;
+        c->join = e[i].join;
         c->x = p->left + e[i].x + (1.0f - KEY) / 2;
         c->y = top + (float)e[i].row * pitch_y + p->key_offset;
         c->w = e[i].w - (1.0f - KEY);
@@ -91,11 +106,23 @@ static void build(int style)
         if (e[i].row > maxrow)
             maxrow = e[i].row;
     }
-    b->w = p->left * 2 + maxx;
+    /* the L-shaped ENTER: the stem reaches down into its foot */
+    for (int i = 0; i < b->n; i++)
+    {
+        zx_keycap *c = &b->caps[i];
+        if (c->join >= 0 && c->join < b->n && b->caps[c->join].y > c->y)
+            c->h = b->caps[c->join].y + 0.02f - c->y;
+    }
+    b->w = p->left + maxx + p->right;
     b->h = top + (float)(maxrow + 1) * pitch_y + p->bottom;
     b->nparts = 0;
-    b->parts[b->nparts++] = (zx_kbd_part){0, "", 0.0f, 0.0f, b->w, b->h};
-    b->parts[b->nparts++] = (zx_kbd_part){1, p->badge, p->left, 0.2f, b->w - 2 * p->left, top - 0.4f};
+    b->parts[b->nparts++] = (zx_kbd_part){0, "", 0.0f, 0.0f, b->w, b->h, 0.0f};
+    b->parts[b->nparts++] = (zx_kbd_part){1, p->badge, p->left, 0.15f, b->w - p->left - p->right,
+                                          top - 0.3f, 0.0f};
+    if (p->rainbow_w > 0.0f)
+        b->parts[b->nparts++] = (zx_kbd_part){3, "", b->w - p->rainbow_from_right,
+                                              b->h - p->rainbow_h, p->rainbow_w, p->rainbow_h,
+                                              p->rainbow_lean};
     b->built = 1;
 }
 

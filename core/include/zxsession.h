@@ -123,6 +123,8 @@ typedef enum {
     ZX_BORDER_COUNT
 } zx_border;
 const char *zx_border_name(int border);
+/* Change it now (the next frame shows it) and keep it as "border". */
+void zxsession_set_border(zxsession *s, int border);
 /* The picture's shape, width : height, for the "aspect" setting: 0 a 4:3
  * TV's (the full border), 1 square dots. */
 void zxsession_display_aspect(int border, int square_pixels, int *num, int *den);
@@ -419,15 +421,35 @@ typedef struct {
     float x, y, w, h;
 } zx_control;
 
-/* The Competition Pro's colours (from the photo) and the cases'. */
-#define ZX_SKIN_STICK_BASE_RGB   0x121214  /* glossy black plastic */
-#define ZX_SKIN_STICK_TOP_RGB    0x1C1C20  /* the raised top plate */
-#define ZX_SKIN_STICK_BALL_RGB   0xE0141E  /* the red ball and buttons */
-#define ZX_SKIN_STICK_SHAFT_RGB  0xC8CCD2  /* chrome */
-#define ZX_SKIN_RAINBOW_RED      0xD8261C
-#define ZX_SKIN_RAINBOW_YELLOW   0xF2C200
-#define ZX_SKIN_RAINBOW_GREEN    0x3E9C35
-#define ZX_SKIN_RAINBOW_CYAN     0x00A8D8
+/* The Competition Pro's colours, sampled from the user's photo
+ * (DESIGN-spectrum.md section 5), and the rainbow's, from the Spectrum+ logo. */
+#define ZX_SKIN_STICK_BASE_RGB   0x070908  /* glossy black base */
+#define ZX_SKIN_STICK_TOP_RGB    0x151716  /* the raised top plate */
+#define ZX_SKIN_STICK_BALL_RGB   0xC72125  /* the red ball */
+#define ZX_SKIN_STICK_SHAFT_RGB  0xD4D4D8  /* chrome */
+#define ZX_SKIN_STICK_RIM_RGB    0x1A1C1B  /* the base's lit rim, plate's edge */
+#define ZX_SKIN_STICK_EDGE_RGB   0x080B09  /* the plate's drop edge */
+#define ZX_SKIN_STICK_DOME_RGB   0x0C0F10  /* the black dome the shaft leaves */
+#define ZX_SKIN_STICK_HILITE_RGB 0xF5282D  /* the ball's highlight */
+#define ZX_SKIN_FIRE_CAP_RGB     0xFA3031  /* a fire button's cap */
+#define ZX_SKIN_FIRE_RING_RGB    0xE22A2D  /* its red ring */
+#define ZX_SKIN_FIRE_BARREL_RGB  0x0D0C0A  /* the black barrel it stands in */
+#define ZX_SKIN_FIRE_DOWN_RGB    0xC82327  /* a pressed cap */
+#define ZX_SKIN_RAINBOW_RED      0xE92729
+#define ZX_SKIN_RAINBOW_YELLOW   0xFDBE18
+#define ZX_SKIN_RAINBOW_GREEN    0x5CB451
+#define ZX_SKIN_RAINBOW_CYAN     0x4DD6FD
+/* A Competition Pro's parts within its ZX_CTL_JOY_BASE rect (fractions of the
+ * rect's width): the base is a rounded square (radius 0.11), the ZX_CTL_STICK
+ * rect is the top plate (corner radius 0.02), on it a dome of radius
+ * ZX_STICK_DOME_R at the plate's centre and the ball, radius ZX_STICK_BALL_R,
+ * drawn ZX_STICK_BALL_DY above the dome's centre at rest, moved up to
+ * ZX_STICK_TRAVEL toward a held direction; a ZX_CTL_JOY_FIRE rect is the
+ * barrel, the ring 0.78 of it, the cap 0.59. */
+#define ZX_STICK_DOME_R   0.1625f
+#define ZX_STICK_BALL_R   0.1375f
+#define ZX_STICK_BALL_DY  0.075f
+#define ZX_STICK_TRAVEL   0.15f
 /* The case strip's colours for a model: body, its darker edge, the lettering. */
 void zx_case_colours(int machine, uint32_t *body, uint32_t *edge, uint32_t *text);
 
@@ -470,8 +492,19 @@ typedef enum {
     ZX_INK_TEXT = 0,          /* white (black on the +2's grey keys) */
     ZX_INK_RED,
     ZX_INK_GREEN,
-    ZX_INK_BLUE, ZX_INK_MAGENTA, ZX_INK_CYAN, ZX_INK_YELLOW, ZX_INK_BLACK_ON_WHITE
+    ZX_INK_BLUE, ZX_INK_MAGENTA, ZX_INK_CYAN, ZX_INK_YELLOW, ZX_INK_BLACK_ON_WHITE,
+    ZX_INK_WHITE_ON_BLACK     /* the 48K's BLACK over 0: white letters on a black chip */
 } zx_ink;
+/* An ink's colour on a style's keyboard, as the photos show it (0xRRGGBB).
+ * For the two chip inks this is the letters' colour; the chip is the other. */
+uint32_t zx_ink_rgb(int style, int ink);
+
+/* A digit key's graphic block (CHR$ 128-135): which quarters are ink. */
+#define ZX_BLOCK_TL 1
+#define ZX_BLOCK_TR 2
+#define ZX_BLOCK_BL 4
+#define ZX_BLOCK_BR 8
+#define ZX_BLOCK_EMPTY 16     /* an empty square (CHR$ 128): its outline only */
 
 typedef struct {
     const char *main;         /* the character, top left: "Q", "ENTER" */
@@ -485,12 +518,31 @@ typedef struct {
     int latch;                /* CAPS LOCK / EXTEND MODE-style: a plain key on the
                                  Spectrum (CAPS+2, CAPS+SYM), but drawn apart */
     float x, y, w, h;
+    /* Added with the photo design (DESIGN-spectrum.md); `main` may hold a
+     * '\n' (two lines: "CAPS\nSHIFT", "BREAK\nSPACE"). */
+    int main_ink;             /* zx_ink of `main` (red SYMBOL SHIFT on the 48K) */
+    int symbol_ink;           /* zx_ink of `symbol` (red on the 48K, text elsewhere) */
+    const char *colour;       /* a digit's colour name, a line over `above`: "BLUE" */
+    int colour_ink;           /* zx_ink of `colour` */
+    int block;                /* ZX_BLOCK_* bits of the digit's graphic block, 0 none:
+                                 a small square at the key top's top right */
+    int stacked;              /* 1 (Spectrum+, 128): `colour`, `above` and `below` are
+                                 lines ON the key, in its top part, over a dish that
+                                 holds `keyword`, `symbol` and `main` */
+    int join;                 /* the index of the other half of one key (the L-shaped
+                                 ENTER: stem and foot), -1 none: draw both as one key,
+                                 lit together, no edge between them */
 } zx_keycap;
 
 typedef struct {
-    int kind;                 /* 0 the plate/body, 1 the badge strip, 2 caption */
+    int kind;                 /* 0 the plate/body, 1 the badge strip, 2 caption,
+                                 3 the rainbow: four bands, red, yellow, green, cyan
+                                 (ZX_SKIN_RAINBOW_*) from the left, each w/4 wide at
+                                 the rect's bottom, their top edge `lean` units to the
+                                 right; clip to part 0, draw before the keys */
     const char *label;
     float x, y, w, h;
+    float lean;               /* kind 3 only */
 } zx_kbd_part;
 
 /* The style's palette: body, plate, key, key edge, key text. */

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=FujiNet Go ZX Spectrum (GNOME)
+GenericName=ZX Spectrum Emulator
+Comment=A ZX Spectrum with a FujiNet card in its edge connector
+Exec=fujinet-go-spectrum-gnome %f
+Icon=online.fujinet.go.spectrum.gnome
+Terminal=false
+Categories=Game;Emulator;
+Keywords=ZX Spectrum;Sinclair;Spectrum;Z80;SpectraNet;FujiNet;emulator;retro;
+StartupNotify=true

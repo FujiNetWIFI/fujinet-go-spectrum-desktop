@@ -1,6 +1,7 @@
 """This app's edits to the staged FUSE tree (tools/fuse/stage-fuse.py).
 
-Each edit replaces `old` with `new` in one file. `old` must occur exactly
+Each edit replaces `old` with `new` in one file (a path under the staged
+root: fuse/... or libspectrum/...). `old` must occur exactly
 `count` times (default 1) in the pristine release file, so a FUSE update that
 moves the code stops the staging instead of patching the wrong place. Keep
 edits small: hooks that call into this app's own code (core/fuse/desktop/,
@@ -50,7 +51,7 @@ HOOKS = '#include "fngo_hooks.h"\n'
 # opcode fetch; with the card attached a read below 0x4000 asks the card first
 # (fngo_card_read falls back to the page table when the window is out).
 
-edit("memory_pages.h",
+edit("fuse/memory_pages.h",
      """#define readbyte_internal( address ) \\
   memory_map_read[ (libspectrum_word)(address) >> MEMORY_PAGE_SIZE_LOGARITHM ].page[ (address) & MEMORY_PAGE_SIZE_MASK ]""",
      """#include "fngo_hooks.h"
@@ -59,7 +60,7 @@ edit("memory_pages.h",
     fngo_card_read( (libspectrum_word)(address) ) : \\
   memory_map_read[ (libspectrum_word)(address) >> MEMORY_PAGE_SIZE_LOGARITHM ].page[ (address) & MEMORY_PAGE_SIZE_MASK ] )""")
 
-edit("memory_pages.c",
+edit("fuse/memory_pages.c",
      """  if( address < 0x4000 ) {
     if( opus_active && address >= 0x2800 && address < 0x3800 )
       return opus_read( address );
@@ -76,7 +77,7 @@ edit("memory_pages.c",
       return opus_read( address );
 """)
 
-edit("memory_pages.c",
+edit("fuse/memory_pages.c",
      """  tstates += 3;
 
   if( specplus3_bus_active )
@@ -90,7 +91,7 @@ edit("memory_pages.c",
     specplus3_bus_memory_write( mapping, tstates, b );
   writebyte_internal( address, b );""")
 
-edit("memory_pages.c",
+edit("fuse/memory_pages.c",
      """  memory_page *mapping = &memory_map_write[ bank ];
   
   if( spectranet_paged ) {
@@ -105,7 +106,7 @@ edit("memory_pages.c",
 
 # ---- ports: the card's own, the Kempston on its DE9, the snoops ----
 
-edit("periph.c",
+edit("fuse/periph.c",
      """  g_slist_foreach( ports, read_peripheral, &callback_info );
 """,
      """  g_slist_foreach( ports, read_peripheral, &callback_info );
@@ -120,8 +121,8 @@ edit("periph.c",
   if( fngo_port_hooks ) fngo_port_read_hook( port, callback_info.value );
 """)
 
-edit("periph.c", '#include "periph.h"\n', '#include "periph.h"\n' + HOOKS)
-edit("memory_pages.c", '#include "memory_pages.h"\n', '#include "memory_pages.h"\n' + HOOKS)
+edit("fuse/periph.c", '#include "periph.h"\n', '#include "periph.h"\n' + HOOKS)
+edit("fuse/memory_pages.c", '#include "memory_pages.h"\n', '#include "memory_pages.h"\n' + HOOKS)
 
 # ---- the opcode fetch: the card's M1 traps, the debugger --------------------
 #
@@ -130,14 +131,14 @@ edit("memory_pages.c", '#include "memory_pages.h"\n', '#include "memory_pages.h"
 # fngo_post after it (the card pages out after 0x007C and sees RETN). The
 # prefixes' second fetch is an M1 too (fngo_after_fetch below).
 
-edit("z80/z80_checks.h",
+edit("fuse/z80/z80_checks.h",
      "SETUP_NEXT( opcode_delay )\n",
      "SETUP_CHECK( fngo_pre, fngo_pre_active )\nSETUP_NEXT( opcode_delay )\n")
-edit("z80/z80_checks.h",
+edit("fuse/z80/z80_checks.h",
      "SETUP_NEXT( end_opcode )\n",
      "SETUP_CHECK( fngo_post, fngo_post_active )\nSETUP_NEXT( end_opcode )\n")
 
-edit("z80/z80_ops.c",
+edit("fuse/z80/z80_ops.c",
      """  opcode_delay:
 
     contend_read( PC, 4 );""",
@@ -149,7 +150,7 @@ edit("z80/z80_ops.c",
 
     contend_read( PC, 4 );""")
 
-edit("z80/z80_ops.c",
+edit("fuse/z80/z80_ops.c",
      """  end_opcode:
     PC++; R++;""",
      """    CHECK( fngo_post, fngo_post_active )
@@ -159,15 +160,15 @@ edit("z80/z80_ops.c",
   end_opcode:
     PC++; R++;""")
 
-edit("z80/z80_ops.c", '#include "z80_macros.h"\n', '#include "z80_macros.h"\n' + HOOKS)
+edit("fuse/z80/z80_ops.c", '#include "z80_macros.h"\n', '#include "z80_macros.h"\n' + HOOKS)
 
-edit("z80/opcodes_base.c",
+edit("fuse/z80/opcodes_base.c",
      """	opcode2 = readbyte_internal( PC ); PC++;""",
      """	opcode2 = readbyte_internal( PC ); PC++;
 	if( fngo_post_active ) fngo_after_fetch( PC - 1, opcode2 );""",
      count=4)
 
-edit("periph.c",
+edit("fuse/periph.c",
      """  callback_info.port = port;
   callback_info.value = b;
   
@@ -179,3 +180,23 @@ edit("periph.c",
   callback_info.value = b;
   
   g_slist_foreach( ports, write_peripheral, &callback_info );""")
+
+
+# ---- libspectrum: a static library on Windows ---------------------------------
+#
+# libspectrum.h marks its API dllimport for every consumer on Windows (it only
+# ships as a DLL there); this app links it statically everywhere.
+
+edit("libspectrum/libspectrum.h.in",
+     """#ifdef LIBSPECTRUM_EXPORTS
+#define LIBSPECTRUM_API __declspec( dllexport )
+#else				/* #ifdef LIBSPECTRUM_EXPORTS */
+#define LIBSPECTRUM_API __declspec( dllimport )
+#endif				/* #ifdef LIBSPECTRUM_EXPORTS */""",
+     """#if defined LIBSPECTRUM_STATIC
+#define LIBSPECTRUM_API
+#elif defined LIBSPECTRUM_EXPORTS
+#define LIBSPECTRUM_API __declspec( dllexport )
+#else				/* #ifdef LIBSPECTRUM_EXPORTS */
+#define LIBSPECTRUM_API __declspec( dllimport )
+#endif				/* #ifdef LIBSPECTRUM_EXPORTS */""")

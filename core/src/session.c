@@ -570,6 +570,14 @@ void zxsession_frame_size(zxsession *s, int *w, int *h)
     }
 }
 
+void zxsession_set_border(zxsession *s, int border)
+{
+    border = clamp(border, 0, ZX_BORDER_COUNT - 1, ZX_BORDER_FULL);
+    zxsession_set_int(s, "border", border);
+    s->opts.border = border;
+    zx_host_set_border(border);
+}
+
 void zxsession_set_frame_callback(zxsession *s, zxsession_frame_cb cb, void *ctx)
 {
     (void)s;

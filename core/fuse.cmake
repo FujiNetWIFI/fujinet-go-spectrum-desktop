@@ -83,6 +83,8 @@ target_include_directories(zx_libspectrum
   PUBLIC "${FUSE_BUILD_GEN}")
 target_compile_definitions(zx_libspectrum PRIVATE HAVE_CONFIG_H LIBSPECTRUM_EXPORTS
                            _GNU_SOURCE _DEFAULT_SOURCE)
+# a static library: no dllimport/dllexport on Windows (tools/fuse/patches.py)
+target_compile_definitions(zx_libspectrum PUBLIC LIBSPECTRUM_STATIC)
 target_link_libraries(zx_libspectrum PUBLIC ZLIB::ZLIB)
 if(HAVE_LIB_GLIB)
   target_link_libraries(zx_libspectrum PUBLIC PkgConfig::ZX_GLIB)

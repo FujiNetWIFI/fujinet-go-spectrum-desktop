@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=FujiNet Go ZX Spectrum (KDE)
+GenericName=ZX Spectrum Emulator
+Comment=Sinclair ZX Spectrum with a FujiNet card
+Exec=fujinet-go-spectrum-kde %f
+Icon=online.fujinet.go.spectrum.kde
+Terminal=false
+Categories=Game;Emulator;
+Keywords=ZX Spectrum;Sinclair;Z80;FUSE;SpectraNet;FujiNet;emulator;retro;
+StartupNotify=true

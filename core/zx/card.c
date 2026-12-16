@@ -441,6 +441,57 @@ void zxcard_after_fetch(libspectrum_word pc, libspectrum_byte opcode)
         outputs();
 }
 
+/* ---- the debugger's view ------------------------------------------------------ */
+
+void zxcard_view_get(zxcard_view *out)
+{
+    memset(out, 0, sizeof *out);
+    out->attached = fngo_card_on != 0;
+    if (!out->attached)
+        return;
+    out->paged = zx_bus.paged;
+    out->all_ram = zx_bus.all_ram;
+    out->basic48 = zx_bus.basic48;
+    out->nmi_pending = zx_bus.nmi_pending;
+    out->rst8_on = zx_bus.rst8_on;
+    out->zxprinter_on = zx_bus.zxprinter_on;
+    out->kempston_on = zx_bus.kempston_on;
+    out->sn_trap_on = zx_bus.sn_trap_on;
+    out->sn_trap_addr = zx_bus.sn_trap_addr;
+    out->link_up = zx_bus.link_up;
+    out->mode = zx_bus.mode;
+    out->model = zx_bus.model;
+    out->joystick = zx_bus.joystick;
+    out->port7ffd = zx_bus.port7ffd;
+    out->port1ffd = zx_bus.port1ffd;
+    for (unsigned slot = 0; slot < ZX_SLOTS; slot++)
+        out->slot_page[slot] = zx_bus.slot_page[slot];
+    out->settings = zxcard_settings();
+    if (zx_bus.page_rd && zx_bus.page_rd[ZX_PAGE_MAILBOX])
+        memcpy(out->mailbox, zx_bus.page_rd[ZX_PAGE_MAILBOX] + FN_R_BASE, sizeof out->mailbox);
+    if (zx_bus.sn_regs)
+    {
+        memcpy(out->sn_regs, zx_bus.sn_regs, sizeof out->sn_regs);
+        out->has_sn_regs = true;
+    }
+}
+
+int zxcard_peek(unsigned page, unsigned offset)
+{
+    if (!fngo_card_on || page >= ZX_PAGES || offset >= ZX_SLOT_SIZE || !zx_bus.page_rd ||
+        !zx_bus.page_rd[page])
+        return -1;
+    return zx_bus.page_rd[page][offset];
+}
+
+void zxcard_poke(unsigned page, unsigned offset, uint8_t value)
+{
+    if (!fngo_card_on || page < ZX_PAGE_RAM || page >= ZX_PAGE_RAM + ZX_RAM_PAGES ||
+        offset >= ZX_SLOT_SIZE || !zx_bus.page_wr || !zx_bus.page_wr[page])
+        return;
+    zx_bus.page_wr[page][offset] = value;
+}
+
 /* ---- the API ----------------------------------------------------------------- */
 
 extern void zxhooks_refresh(void);   /* hooks.c: recompute fngo_pre/post_active */

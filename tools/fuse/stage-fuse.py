@@ -75,7 +75,7 @@ def stage(args):
     os.makedirs(tmp)
     nf = copy_tree(args.fuse, os.path.join(tmp, "fuse"), FUSE_SKIP_DIRS)
     nl = copy_tree(args.libspectrum, os.path.join(tmp, "libspectrum"), LIBSPECTRUM_SKIP_DIRS)
-    applied = patches.apply_all(os.path.join(tmp, "fuse"))
+    applied = patches.apply_all(tmp)
     shutil.rmtree(out, ignore_errors=True)
     os.rename(tmp, out)
     print(f"stage-fuse: {nf} FUSE files, {nl} libspectrum files, {applied} edits -> {out}")

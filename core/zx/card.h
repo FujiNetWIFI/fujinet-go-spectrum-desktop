@@ -98,6 +98,23 @@ void zxcard_reset_seen(void);
 /* The last FujiBus status line, for the window title/status bar. */
 int  zxcard_status(char *dst, int dstsz);
 
+/* The debugger's view. Owner thread or the run lock. */
+typedef struct {
+    bool attached, paged, all_ram, basic48, nmi_pending, rst8_on, zxprinter_on, kempston_on;
+    bool sn_trap_on, link_up;
+    uint8_t mode, model, settings, joystick;
+    uint8_t slot_page[4];
+    uint16_t sn_trap_addr;
+    uint8_t port7ffd, port1ffd;
+    uint8_t mailbox[0x40];          /* the mailbox's registers (FN_R_BASE on) */
+    uint8_t sn_regs[0x800];         /* the W5100's common and socket registers */
+    bool has_sn_regs;
+} zxcard_view;
+void zxcard_view_get(zxcard_view *out);
+/* A byte of card page `page` (-1: the page answers nothing); RAM pages write. */
+int  zxcard_peek(unsigned page, unsigned offset);
+void zxcard_poke(unsigned page, unsigned offset, uint8_t value);
+
 /* The service thread's wire tap (fujilink.h). */
 void zxcard_set_tap(void (*fn)(void *ctx, int dir, const uint8_t *frame, unsigned len),
                     void *ctx);

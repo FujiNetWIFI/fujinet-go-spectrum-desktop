@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>online.fujinet.go.spectrum.gnome</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>FujiNet Go ZX Spectrum (GNOME)</name>
+  <summary>A ZX Spectrum with a FujiNet card in its edge connector</summary>
+  <description>
+    <p>
+      A self-contained ZX Spectrum, the 16K, 48K, Spectrum+, 128, +2, +2A or
+      +3, on the FUSE emulator, with the FujiNet card in its edge connector
+      running its own firmware: CONFIG at power-on, the % statements,
+      cartridges and disks from the network, or the real SpectraNet firmware
+      over FujiNet. A FujiNet | SpectraNet switch in the header bar changes
+      the card's mode, and the card's NMI button is one click away.
+    </p>
+    <p>
+      Tapes (.tap, .tzx, .pzx, .csw, .wav), snapshots (.sna, .z80, .szx, .sp,
+      .snp, .zxs) and +3 disks (.dsk) open from the File menu or by dropping
+      them on the screen. The Spectrum's ROMs are built in.
+    </p>
+    <p>
+      The Controllers window draws the model's own case with its buttons, the
+      card's switch and two Competition Pro joysticks; the Keyboard window
+      draws the model's keyboard with every legend. Click, drag, and Map
+      rebinds any key or button to a key or a gamepad button. A native
+      debugger has a command prompt, the Z80's registers, a disassembly with
+      breakpoints, a memory viewer over the CPU, RAM banks, ROMs and the
+      card's pages, the card's mailbox and the SpectraNet sockets, the
+      keyboard matrix and the tape, a Video tab for the ULA's screen, the AY,
+      a BASIC listing with its variables, and every FujiBus packet on the
+      card's link. The built-in Help covers all of it.
+    </p>
+  </description>
+  <launchable type="desktop-id">online.fujinet.go.spectrum.gnome.desktop</launchable>
+  <icon type="stock">online.fujinet.go.spectrum.gnome</icon>
+  <!-- Software centres classify from these, not from the .desktop
+       Categories= line; without them the app lands in no section at all. -->
+  <categories>
+    <category>Game</category>
+    <category>Emulator</category>
+  </categories>
+  <url type="homepage">https://fujinet.online/</url>
+  <url type="bugtracker">https://github.com/FujiNetWIFI/fujinet-go-spectrum-desktop/issues</url>
+  <url type="vcs-browser">https://github.com/FujiNetWIFI/fujinet-go-spectrum-desktop</url>
+  <developer id="online.fujinet">
+    <name>FujiNet</name>
+  </developer>
+  <content_rating type="oars-1.1"/>
+</component>

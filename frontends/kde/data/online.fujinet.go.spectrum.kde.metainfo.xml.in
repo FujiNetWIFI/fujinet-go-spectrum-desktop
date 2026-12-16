@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>online.fujinet.go.spectrum.kde</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>FujiNet Go ZX Spectrum (KDE)</name>
+  <summary>Sinclair ZX Spectrum with a FujiNet card</summary>
+  <description>
+    <p>
+      A ZX Spectrum, 16K to +3, on the FUSE emulator, with the FujiNet card in
+      its edge connector and an in-process FujiNet, all in one application.
+    </p>
+    <p>
+      The card boots FujiNet's CONFIG at power-on, adds the % statements, a ZX
+      Printer and a Kempston port, and switches to the real SpectraNet
+      firmware with one toolbar switch. Tapes, snapshots and +3 disks open
+      from File, and any of the seven models can be chosen from the Machine
+      menu.
+    </p>
+    <p>
+      The Controllers window draws the running model's case with two
+      Competition Pro joysticks, and the Keyboard window its own keyboard with
+      every legend; Map rebinds any control to a key or a gamepad button. A
+      native debugger has a command prompt, the Z80's registers, memory in four
+      spaces, disassembly with breakpoints, a BASIC tab, a Card and I/O tab, a
+      Video tab and every FujiBus packet on the card's link. The built-in Help
+      covers all of it.
+    </p>
+  </description>
+  <launchable type="desktop-id">online.fujinet.go.spectrum.kde.desktop</launchable>
+  <icon type="stock">online.fujinet.go.spectrum.kde</icon>
+  <!-- Software centres classify from these, not from the .desktop
+       Categories= line; without them the app lands in no section at all. -->
+  <categories>
+    <category>Game</category>
+    <category>Emulator</category>
+  </categories>
+  <url type="homepage">https://fujinet.online/</url>
+  <url type="bugtracker">https://github.com/FujiNetWIFI/fujinet-go-spectrum-desktop/issues</url>
+  <url type="vcs-browser">https://github.com/FujiNetWIFI/fujinet-go-spectrum-desktop</url>
+  <developer id="online.fujinet">
+    <name>FujiNet</name>
+  </developer>
+  <content_rating type="oars-1.1"/>
+</component>

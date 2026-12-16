@@ -173,6 +173,16 @@ void zx_host_park_reacquire(void);
 bool zx_host_on_thread(void);
 /* Publish the frame as it stands (the debugger, while parked). */
 void zx_host_publish_frame(void);
+/* The debugger's frame hook: called on the host thread at every finished frame
+ * with FUSE's index framebuffer (320 x 240). NULL removes it. */
+typedef void (*zx_host_frame_hook)(void *ctx, const uint8_t *indices, int w, int h);
+void zx_host_set_debug_frame_hook(zx_host_frame_hook fn, void *ctx);
+/* The debugger holds the machine stopped inside a frame: zx_host_call refuses
+ * (returns -1) rather than wait for a resume that only the UI can give. */
+void zx_host_set_parked(bool parked);
+/* The machine running (ZXH_MACHINE_*), -1 none. Run lock or host thread. */
+int zx_host_machine(void);
+bool zx_host_parked(void);
 
 #ifdef __cplusplus
 }

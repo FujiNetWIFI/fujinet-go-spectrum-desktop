@@ -68,20 +68,23 @@ static const char *keep(const char *fmt, const char *a, const char *b)
 
 void zx_case_colours(int machine, uint32_t *body, uint32_t *edge, uint32_t *text)
 {
-    uint32_t b = 0x16161A, e = 0x2E2E34, t = 0xE8E8E8;
+    /* DESIGN-spectrum.md section 2: the draw values beside the photo samples */
+    uint32_t b, e, t;
     switch (machine)
     {
-    case ZX_MACHINE_PLUS2:                  /* the grey Amstrad +2 */
-        b = 0x8E9196;
-        e = 0x6E7176;
-        t = 0x18181A;
-        break;
     case ZX_MACHINE_16K:
-    case ZX_MACHINE_48K:                    /* black, the silver plate's edge */
-        b = 0x121214;
-        e = 0x9A9CA0;
+    case ZX_MACHINE_48K:                    /* black, a faint lit top edge */
+        b = 0x1A1B17; e = 0x33372F; t = 0xC0CCBC;
         break;
-    default:
+    case ZX_MACHINE_PLUS:
+    case ZX_MACHINE_128K:
+        b = 0x2A2A2C; e = 0x1A1A1B; t = 0xFFFCF6;
+        break;
+    case ZX_MACHINE_PLUS2:                  /* the grey Amstrad +2 */
+        b = 0x6B6D72; e = 0x505358; t = 0xF0F0F0;
+        break;
+    default:                                /* the black +2A and +3 */
+        b = 0x1C1C1E; e = 0x2C2D30; t = 0xC8C9C9;
         break;
     }
     if (body) *body = b;
@@ -95,10 +98,10 @@ static const char *badge_for(int machine)
     {
     case ZX_MACHINE_16K:
     case ZX_MACHINE_48K: return "ZX Spectrum";
-    case ZX_MACHINE_PLUS: return "ZX Spectrum+";
-    case ZX_MACHINE_128K: return "ZX Spectrum 128";
-    case ZX_MACHINE_PLUS2: return "ZX Spectrum +2";
-    case ZX_MACHINE_PLUS2A: return "ZX Spectrum +2A";
+    case ZX_MACHINE_PLUS: return "ZX Spectrum +";
+    case ZX_MACHINE_128K: return "ZX Spectrum +  128K";
+    case ZX_MACHINE_PLUS2:
+    case ZX_MACHINE_PLUS2A: return "ZX Spectrum +2";    /* every black +2A reads +2 */
     case ZX_MACHINE_PLUS3: return "ZX Spectrum +3";
     default: return "";
     }
@@ -123,30 +126,35 @@ static const char *socket_name(int machine, int port, int type)
     }
 }
 
-/* A Competition Pro, top down: the glossy base, the two red buttons on its
- * left, the raised square plate with the ball on its right. */
+/* A Competition Pro, top down, as the user's photo shows it (DESIGN-spectrum.md
+ * section 5, an 8 x 8 plan): the glossy base, the raised square plate at its
+ * rear right with the dome and ball, the two red buttons staggered on its
+ * left. The arrows on the plate are this window's, not the stick's. */
 static void joystick(int machine, int port, int type, float x, float y)
 {
     const char *cap = keep("Joystick %s - %s", port == 0 ? "1" : "2", zx_joytype_name(type));
+    const float S = 7.6f / 8.0f;                /* plan units to layout units */
     add(ZX_CTL_SOCKET, socket_name(machine, port, type), port, -1, 0, x, y, 7.6f, 0.6f);
     add(ZX_CTL_CAPTION, cap, port, -1, 0, x, y + 0.7f, 7.6f, 0.5f);
     const float by = y + 1.4f;
-    add(ZX_CTL_JOY_BASE, "", port, -1, 0, x, by, 7.6f, 5.4f);
+    add(ZX_CTL_JOY_BASE, "", port, -1, 0, x, by, 8.0f * S, 7.6f * S);
+    /* the rear-left button is fire 1, the forward one fire 2 (both FIRE: the
+     * Spectrum's sticks have one fire line) */
     add(ZX_CTL_JOY_FIRE, "", port, ZX_TARGET_JOY(port, ZX_JOY_FIRE), 1u << ZX_JOY_FIRE,
-        x + 0.45f, by + 0.6f, 1.6f, 1.6f);
+        x + (1.25f - 1.05f) * S, by + (2.5f - 1.05f) * S, 2.1f * S, 2.1f * S);
     add(ZX_CTL_JOY_FIRE, "", port, ZX_TARGET_JOY(port, ZX_JOY_FIRE), 1u << ZX_JOY_FIRE,
-        x + 0.45f, by + 3.0f, 1.6f, 1.6f);
-    /* the top plate (a drag from its middle picks the direction) */
-    const float px = x + 2.75f, py = by + 0.45f, ps = 4.5f;
+        x + (1.85f - 1.05f) * S, by + (5.2f - 1.05f) * S, 2.1f * S, 2.1f * S);
+    /* the top plate (a drag from the dome picks the direction) */
+    const float px = x + 2.6f * S, py = by + 0.9f * S, ps = 5.0f * S;
     add(ZX_CTL_STICK, "", port, -1, 0, px, py, ps, ps);
     add(ZX_CTL_JOY_DIR, "\xe2\x96\xb2", port, ZX_TARGET_JOY(port, ZX_JOY_UP), 1u << ZX_JOY_UP,
-        px + ps / 2 - 0.45f, py + 0.15f, 0.9f, 0.8f);
+        px + ps / 2 - 0.4f, py + 0.1f, 0.8f, 0.7f);
     add(ZX_CTL_JOY_DIR, "\xe2\x96\xbc", port, ZX_TARGET_JOY(port, ZX_JOY_DOWN),
-        1u << ZX_JOY_DOWN, px + ps / 2 - 0.45f, py + ps - 0.95f, 0.9f, 0.8f);
+        1u << ZX_JOY_DOWN, px + ps / 2 - 0.4f, py + ps - 0.8f, 0.8f, 0.7f);
     add(ZX_CTL_JOY_DIR, "\xe2\x97\x80", port, ZX_TARGET_JOY(port, ZX_JOY_LEFT),
-        1u << ZX_JOY_LEFT, px + 0.15f, py + ps / 2 - 0.45f, 0.8f, 0.9f);
+        1u << ZX_JOY_LEFT, px + 0.1f, py + ps / 2 - 0.4f, 0.7f, 0.8f);
     add(ZX_CTL_JOY_DIR, "\xe2\x96\xb6", port, ZX_TARGET_JOY(port, ZX_JOY_RIGHT),
-        1u << ZX_JOY_RIGHT, px + ps - 0.95f, py + ps / 2 - 0.45f, 0.8f, 0.9f);
+        1u << ZX_JOY_RIGHT, px + ps - 0.8f, py + ps / 2 - 0.4f, 0.7f, 0.8f);
 }
 
 static void build(int machine, const int types[ZX_PLAYERS])
@@ -198,7 +206,7 @@ static void build(int machine, const int types[ZX_PLAYERS])
     joystick(machine, 1, types[1], 9.4f, 3.5f);
 
     g_w = W;
-    g_h = 10.8f;
+    g_h = 3.5f + 1.4f + 7.6f * (7.6f / 8.0f) + 0.6f;
 }
 
 const zx_control *zxsession_controls_layout(zxsession *s, int machine, int *n, float *width,
