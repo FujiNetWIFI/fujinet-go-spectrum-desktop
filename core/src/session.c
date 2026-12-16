@@ -470,7 +470,9 @@ void zxsession_set_card_mode(zxsession *s, int mode)
     if (mode < 0 || mode >= ZX_CARD_MODE_COUNT)
         return;
     zxsession_set_int(s, "card_mode", mode);
-    if (s->running && mode != s->opts.card_mode)
+    /* against what runs: the card leaves SpectraNet by itself (a long press
+     * of its button), and its settings then say FujiNet */
+    if (s->running && (mode != s->opts.card_mode || mode != zxsession_card_running_mode(s)))
     {
         /* the card keeps the choice in its settings, as CONFIG's card page
          * would leave it; SpectraNet starts at power-on */
@@ -480,6 +482,18 @@ void zxsession_set_card_mode(zxsession *s, int mode)
         s->opts.card_mode = mode;
         power_cycle(s);
     }
+}
+
+int zxsession_machine(zxsession *s)
+{
+    if (s->running)
+    {
+        const int m = zx_host_machine();
+        if (m >= 0)
+            return m;
+    }
+    return clamp(zxsession_get_int(s, "machine", ZX_MACHINE_48K), 0, ZX_MACHINE_COUNT - 1,
+                 ZX_MACHINE_48K);
 }
 
 int zxsession_card_mode(zxsession *s)

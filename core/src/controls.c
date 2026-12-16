@@ -139,11 +139,11 @@ static void joystick(int machine, int port, int type, float x, float y)
     const float by = y + 1.4f;
     add(ZX_CTL_JOY_BASE, "", port, -1, 0, x, by, 8.0f * S, 7.6f * S);
     /* the rear-left button is fire 1, the forward one fire 2 (both FIRE: the
-     * Spectrum's sticks have one fire line) */
+     * Spectrum's sticks have one fire line); both stand clear of the plate */
     add(ZX_CTL_JOY_FIRE, "", port, ZX_TARGET_JOY(port, ZX_JOY_FIRE), 1u << ZX_JOY_FIRE,
-        x + (1.25f - 1.05f) * S, by + (2.5f - 1.05f) * S, 2.1f * S, 2.1f * S);
+        x + (1.2f - 1.05f) * S, by + (2.5f - 1.05f) * S, 2.1f * S, 2.1f * S);
     add(ZX_CTL_JOY_FIRE, "", port, ZX_TARGET_JOY(port, ZX_JOY_FIRE), 1u << ZX_JOY_FIRE,
-        x + (1.85f - 1.05f) * S, by + (5.2f - 1.05f) * S, 2.1f * S, 2.1f * S);
+        x + (1.45f - 1.05f) * S, by + (5.3f - 1.05f) * S, 2.1f * S, 2.1f * S);
     /* the top plate (a drag from the dome picks the direction) */
     const float px = x + 2.6f * S, py = by + 0.9f * S, ps = 5.0f * S;
     add(ZX_CTL_STICK, "", port, -1, 0, px, py, ps, ps);

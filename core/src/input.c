@@ -239,8 +239,18 @@ void zxsession_press(zxsession *s, int target, int down)
 
 void zxsession_pointer_press(zxsession *s, int target, int down)
 {
-    if (!s->running || target < 0 || target >= ZX_TARGET_SYSACT(0))
+    if (!s->running || target < 0 || target >= ZX_TARGET_COUNT)
         return;
+    /* the Controllers window's buttons: the action on the press, the held
+     * ones (the card button) let go on the release */
+    if (target >= ZX_TARGET_SYSACT(0))
+    {
+        if (down)
+            zxsession_sysaction(s, target - ZX_TARGET_SYSACT(0));
+        else
+            zxsession_sysaction_release(s, target - ZX_TARGET_SYSACT(0));
+        return;
+    }
     input_set(s, target, SRC_POINTER, down);
 }
 

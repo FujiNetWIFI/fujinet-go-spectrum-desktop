@@ -1,0 +1,25 @@
+The Spectrum ROMs in this application (48.rom, 128-0.rom, 128-1.rom, plus2-0.rom,
+plus2-1.rom, plus3-0.rom, plus3-1.rom, plus3-2.rom, plus3-3.rom) are covered by
+this statement from FUSE 1.10.2's roms/README.copyright, quoted as it is:
+
+The following licenses apply:
+
+128-0.rom
+128-1.rom
+48.rom
+plus2-0.rom
+plus2-1.rom
+plus3-0.rom
+plus3-1.rom
+plus3-2.rom
+plus3-3.rom
+tc2048.rom
+
+These are copyright Amstrad, who allow distribution of the ROMs but
+retain the copyright. You may not sell the ROMs or embed the ROMs in
+hardware, although it is allowed to sell a product which contains the
+ROMs, so long as the charge is being made for the product, not for the
+ROMs themselves. See
+<http://groups.google.com/group/comp.sys.amstrad.8bit/msg/c092cc4d4943131e>
+for more details.
+

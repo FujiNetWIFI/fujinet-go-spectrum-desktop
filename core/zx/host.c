@@ -325,7 +325,22 @@ bool zx_host_parked(void)
 
 int zx_host_machine(void)
 {
-    return atomic_load(&s_thread_up) ? s_opts.machine : -1;
+    if (!atomic_load(&s_thread_up) || s_opts.machine < 0)
+        return -1;
+    /* FUSE's own: a snapshot can switch it (the Spectrum+ is a 48K inside) */
+    if (machine_current)
+        switch (machine_current->machine)
+        {
+        case LIBSPECTRUM_MACHINE_16: return ZXH_MACHINE_16K;
+        case LIBSPECTRUM_MACHINE_48:
+            return s_opts.machine == ZXH_MACHINE_PLUS ? ZXH_MACHINE_PLUS : ZXH_MACHINE_48K;
+        case LIBSPECTRUM_MACHINE_128: return ZXH_MACHINE_128K;
+        case LIBSPECTRUM_MACHINE_PLUS2: return ZXH_MACHINE_PLUS2;
+        case LIBSPECTRUM_MACHINE_PLUS2A: return ZXH_MACHINE_PLUS2A;
+        case LIBSPECTRUM_MACHINE_PLUS3: return ZXH_MACHINE_PLUS3;
+        default: break;
+        }
+    return s_opts.machine;
 }
 
 void zxhost_fuse_frame(const uint8_t *indices, int w, int h)

@@ -9,7 +9,7 @@ name: Windows
 # MbedTLS, OpenSSL, SDL3) with pinned checksums and writes the CMake toolchain
 # file, cached on the script's hash.
 #
-# The FujiNet card's link (core/osi/boiplink.c) is Winsock on
+# The FujiNet card's link (core/zx/fujilink.c) is Winsock on
 # this platform (ws2_32, wired into the core CMakeLists); the core's threads
 # are winpthreads. Not exercised on real Windows, only under Wine.
 #

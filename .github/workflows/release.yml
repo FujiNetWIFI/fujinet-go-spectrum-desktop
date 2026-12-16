@@ -25,8 +25,8 @@ name: Release
 # downloaded build's About box can never disagree with the download it came
 # from. The check-version job below enforces that.
 #
-# The C1P's ROMs are compiled into every artifact at the maintainer's direction,
-# and the bios_embedded ctests check each frontend binary carries all seven (see
+# The Spectrum's ROMs are compiled into every artifact with Amstrad's permission,
+# and the bios_embedded ctests check each frontend binary carries all nine (see
 # COMPLIANCE.md).
 
 on:
@@ -127,7 +127,8 @@ jobs:
             libx11-dev libxext-dev libxrandr-dev libxi-dev libxss-dev \
             libxcursor-dev libxkbcommon-dev libwayland-dev libdrm-dev \
             libgbm-dev libgl1-mesa-dev libpulse-dev libasound2-dev \
-            libxtst-dev dpkg-dev rpm python3-venv libssl-dev file
+            libxtst-dev dpkg-dev rpm python3-venv libssl-dev file \
+            perl zlib1g-dev libglib2.0-dev
 
       - uses: actions/checkout@v4
 
@@ -168,7 +169,7 @@ jobs:
       # libSDL3.so no target machine (and no apt/dnf repo) actually has.
       - name: Verify the built binary has no libSDL3.so dependency
         run: |
-          BIN="build/frontends/${{ matrix.frontend }}/fujinet-go-osi-${{ matrix.frontend }}"
+          BIN="build/frontends/${{ matrix.frontend }}/fujinet-go-spectrum-${{ matrix.frontend }}"
           test -f "$BIN" || { echo "::error::$BIN not built"; exit 1; }
           if ldd "$BIN" | grep -qi libSDL3; then
             echo "::error::$BIN dynamically links libSDL3 -- static link did not take"
@@ -195,8 +196,8 @@ jobs:
       fail-fast: false
       matrix:
         manifest:
-          - build-aux/flatpak/online.fujinet.go.osi.gnome.yml
-          - build-aux/flatpak/online.fujinet.go.osi.kde.yml
+          - build-aux/flatpak/online.fujinet.go.spectrum.gnome.yml
+          - build-aux/flatpak/online.fujinet.go.spectrum.kde.yml
     runs-on: [self-hosted, Linux, X64, fujinet-builder]
     container:
       image: ubuntu:24.04
@@ -313,7 +314,7 @@ jobs:
       - name: Verify the shipped binaries are self-contained
         run: |
           fail=0
-          EXE=build/frontends/windows/fujinet-go-osi-windows.exe
+          EXE=build/frontends/windows/fujinet-go-spectrum-windows.exe
           DLL=tools/fujinet/work/out/fujinet.dll
           for f in "$EXE" "$DLL"; do
             test -f "$f" || { echo "::error::$f not built"; exit 1; }
@@ -338,18 +339,18 @@ jobs:
       # the same bits, packaged twice.
       - name: Stage the app folder
         run: |
-          mkdir -p dist/FujiNet-Go-OSI/fujinet
-          cp build/frontends/windows/fujinet-go-osi-windows.exe \
-             dist/FujiNet-Go-OSI/
-          cp tools/fujinet/work/out/fujinet.dll dist/FujiNet-Go-OSI/
-          cp tools/fujinet/work/out/fnconfig.ini dist/FujiNet-Go-OSI/fujinet/
+          mkdir -p dist/FujiNet-Go-Spectrum/fujinet
+          cp build/frontends/windows/fujinet-go-spectrum-windows.exe \
+             dist/FujiNet-Go-Spectrum/
+          cp tools/fujinet/work/out/fujinet.dll dist/FujiNet-Go-Spectrum/
+          cp tools/fujinet/work/out/fnconfig.ini dist/FujiNet-Go-Spectrum/fujinet/
           cp -r tools/fujinet/work/out/data tools/fujinet/work/out/SD \
-             dist/FujiNet-Go-OSI/fujinet/
+             dist/FujiNet-Go-Spectrum/fujinet/
 
       - uses: actions/upload-artifact@v4
         with:
           name: windows-portable
-          path: dist/FujiNet-Go-OSI
+          path: dist/FujiNet-Go-Spectrum
           if-no-files-found: error
 
       # Ubuntu's makensis is the stock x86-unicode build with nsDialogs in
@@ -360,17 +361,17 @@ jobs:
           makensis -VERSION
           makensis -V2 \
             -DVERSION="${{ needs.check-version.outputs.version }}" \
-            -DSRCDIR="$PWD/dist/FujiNet-Go-OSI" \
-            -DOUTFILE="$PWD/dist/FujiNet-Go-OSI-Setup.exe" \
+            -DSRCDIR="$PWD/dist/FujiNet-Go-Spectrum" \
+            -DOUTFILE="$PWD/dist/FujiNet-Go-Spectrum-Setup.exe" \
             -DAPPICON="$PWD/frontends/windows/app.ico" \
             build-aux/windows/installer.nsi
-          test -f dist/FujiNet-Go-OSI-Setup.exe \
+          test -f dist/FujiNet-Go-Spectrum-Setup.exe \
             || { echo "::error::installer not produced"; exit 1; }
 
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installer
-          path: dist/FujiNet-Go-OSI-Setup.exe
+          path: dist/FujiNet-Go-Spectrum-Setup.exe
           if-no-files-found: error
 
   # One UNIVERSAL (arm64 + x86_64) bundle, built on the org's self-hosted
@@ -456,7 +457,7 @@ jobs:
 
       - name: Verify the bundle is self-contained and universal
         run: |
-          APP="build/frontends/macos/FujiNet Go OSI.app"
+          APP="build/frontends/macos/FujiNet Go ZX Spectrum.app"
           fail=0
           while IFS= read -r -d '' f; do
             if file "$f" | grep -q "Mach-O"; then
@@ -492,7 +493,7 @@ jobs:
           NOTARY_ISSUER: ${{ secrets.MACOS_NOTARY_ISSUER }}
         run: |
           set -euo pipefail
-          APP="build/frontends/macos/FujiNet Go OSI.app"
+          APP="build/frontends/macos/FujiNet Go ZX Spectrum.app"
           if [ -z "${CERT_P12}" ]; then
             echo "No signing certificate configured -- shipping unsigned."
             exit 0
@@ -538,13 +539,13 @@ jobs:
       - name: Zip app bundle
         run: |
           ditto -c -k --keepParent \
-            "build/frontends/macos/FujiNet Go OSI.app" \
-            FujiNet-Go-OSI-macos-universal.zip
+            "build/frontends/macos/FujiNet Go ZX Spectrum.app" \
+            FujiNet-Go-Spectrum-macos-universal.zip
 
       - uses: actions/upload-artifact@v4
         with:
           name: macos-app-universal
-          path: FujiNet-Go-OSI-macos-universal.zip
+          path: FujiNet-Go-Spectrum-macos-universal.zip
           if-no-files-found: error
 
   # Only for a tag: a dispatched dry run stops at the artifacts above.
@@ -582,12 +583,12 @@ jobs:
                                     -o -name '*.tar.gz' -o -name '*.flatpak' \) \
             -exec cp {} release/ \;
           (cd "artifacts/windows-portable" \
-           && zip -qr "$OLDPWD/release/fujinet-go-osi-${tag}-windows.zip" .)
-          cp "artifacts/windows-installer/FujiNet-Go-OSI-Setup.exe" \
-             "release/fujinet-go-osi-${tag}-windows-setup.exe"
-          for zip in artifacts/macos-app-*/FujiNet-Go-OSI-macos-*.zip; do
+           && zip -qr "$OLDPWD/release/fujinet-go-spectrum-${tag}-windows.zip" .)
+          cp "artifacts/windows-installer/FujiNet-Go-Spectrum-Setup.exe" \
+             "release/fujinet-go-spectrum-${tag}-windows-setup.exe"
+          for zip in artifacts/macos-app-*/FujiNet-Go-Spectrum-macos-*.zip; do
             arch="${zip##*-macos-}"; arch="${arch%.zip}"
-            cp "$zip" "release/fujinet-go-osi-${tag}-macos-${arch}.zip"
+            cp "$zip" "release/fujinet-go-spectrum-${tag}-macos-${arch}.zip"
           done
           ls -l release
 

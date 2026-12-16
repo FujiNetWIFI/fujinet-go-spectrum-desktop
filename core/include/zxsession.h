@@ -44,8 +44,8 @@ typedef struct zxdebug zxdebug;
  * 11508/11509, Atari 7800 11510/11511, H89 11512/11513, Atari 800
  * 11514/11515, MS-DOS 11516/11517, Studio II 11518/11519, Odyssey 2
  * 11520/11521, Arcadia 2001 11522/11523, Atari 5200 11524/11525, Channel F
- * 11526/11527, OSI 11528/11529; the firmware's MAME rig for the ZX card uses
- * 1950.
+ * 11526/11527, OSI 11528/11529; this app 11530/11531. The firmware's MAME rig
+ * for the ZX card uses 1950.
  *
  * Direction: FujiNet LISTENS and the card dials in, as on every sibling. */
 #define ZXSESSION_BOIP_PORT  11530
@@ -97,6 +97,8 @@ typedef enum {
 } zx_card_mode;
 const char *zx_card_mode_name(int mode);         /* "FujiNet", "SpectraNet", "No card" */
 void zxsession_set_card_mode(zxsession *s, int mode);
+/* The model running now (a snapshot can change it), else the setting's. */
+int  zxsession_machine(zxsession *s);
 int  zxsession_card_mode(zxsession *s);
 /* What the card is doing now: its mode as it reports it (a cartridge it
  * booted counts as FujiNet), whether its ROM window is paged in. */

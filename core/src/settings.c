@@ -136,7 +136,7 @@ void zxsession_settings_flush(zxsession *s)
     snprintf(tmp, sizeof(tmp), "%s.tmp", s->settings_file);
     fp = fopen(tmp, "w");
     if (fp) {
-        fprintf(fp, "# FujiNet Go OSI shared settings\n");
+        fprintf(fp, "# FujiNet Go ZX Spectrum shared settings\n");
         for (kv = s->settings; kv; kv = kv->next)
             fprintf(fp, "%s=%s\n", kv->key, kv->val);
         fclose(fp);

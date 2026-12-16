@@ -20,7 +20,7 @@
 # Running the result under Wine wants SDL3.dll beside the exe:
 #
 #   cp SDL3-3.4.12/x86_64-w64-mingw32/bin/SDL3.dll build-win/frontends/windows/
-#   WINEPATH=/usr/x86_64-w64-mingw32/bin wine build-win/frontends/windows/fujinet-go-osi-windows.exe
+#   WINEPATH=/usr/x86_64-w64-mingw32/bin wine build-win/frontends/windows/fujinet-go-spectrum-windows.exe
 
 set(CMAKE_SYSTEM_NAME Windows)
 set(CMAKE_SYSTEM_PROCESSOR x86_64)

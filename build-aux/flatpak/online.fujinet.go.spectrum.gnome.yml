@@ -3,28 +3,27 @@
 # Self-contained: every input is declared here, so this builds from a plain
 # checkout with no preparation steps -- which is also what makes it work
 # unchanged in GNOME Builder. The sandbox has no network during the build, so
-# anything this file does not declare is simply absent, which makes it the
-# strictest test of the clone-and-build promise in the whole project.
+# anything this file does not declare is simply absent.
 #
-# ONE dependency: fujinet-firmware (the Challenger 1P card's firmware sources,
-# which the core stages, and the RS232 PC target built as libfujinet) is
-# provisioned from the pinned commit below, exactly as cmake/Dependencies.cmake
-# pins it, so a flatpak build never depends on a working checkout's state. The
-# emulator (the 6502, the C1P and the Model 630) is this repository's own C.
+# Three dependencies, each pinned exactly as cmake/Dependencies.cmake pins it:
+# FUSE and libspectrum (release tarballs, staged and patched at configure
+# time by cmake/StageFuse.cmake) and fujinet-firmware (the ZX Spectrum card's
+# firmware sources, which the core stages, and the RS232 PC target built as
+# libfujinet).
 #
-# The C1P's ROMs are compiled in from tools/roms at the maintainer's direction
-# (see COMPLIANCE.md).
+# The Spectrum's ROMs (FUSE's roms/) are compiled in, with Amstrad's
+# permission (see COMPLIANCE.md).
 #
 # Build + install + run:
 #   flatpak-builder --user --install --force-clean build-flatpak \
-#       build-aux/flatpak/online.fujinet.go.osi.gnome.yml
-#   flatpak run online.fujinet.go.osi.gnome
+#       build-aux/flatpak/online.fujinet.go.spectrum.gnome.yml
+#   flatpak run online.fujinet.go.spectrum.gnome
 #
-app-id: online.fujinet.go.osi.gnome
+app-id: online.fujinet.go.spectrum.gnome
 runtime: org.gnome.Platform
 runtime-version: '51'
 sdk: org.gnome.Sdk
-command: fujinet-go-osi-gnome
+command: fujinet-go-spectrum-gnome
 
 finish-args:
   - --share=ipc
@@ -59,7 +58,7 @@ modules:
   # pip just unpacks it. Pinned to org.gnome.Sdk 51's python3 (3.14,
   # confirmed from the sandbox's own traceback) x86_64 manylinux wheels;
   # installed to a fixed, python-version-independent path so the
-  # fujinet-go-osi module below can just PYTHONPATH at it.
+  # fujinet-go-spectrum module below can just PYTHONPATH at it.
   - name: python3-fujinet-webui-deps
     buildsystem: simple
     build-commands:
@@ -76,7 +75,7 @@ modules:
         url: https://files.pythonhosted.org/packages/62/a1/3d680cbfd5f4b8f15abc1d571870c5fc3e594bb582bc3b64ea099db13e56/jinja2-3.1.6-py3-none-any.whl
         sha256: 85ece4451f492d0c13c5dd7c13a64681a86afae63a5f347908daf103ce6d2f67
 
-  - name: fujinet-go-osi
+  - name: fujinet-go-spectrum
     buildsystem: cmake-ninja
     builddir: true
     build-options:
@@ -84,7 +83,6 @@ modules:
         PYTHONPATH: /app/fujinet-pyshims
     config-opts:
       - -DFRONTEND=gnome
-      - -DWITH_OSI_ROMS=OFF
     sources:
       - type: dir
         path: ../..
@@ -102,24 +100,39 @@ modules:
           - build-win
           - build-flatpak
           - build-flatpak-kde
-          # The provisioned tree and its build: they come from the pinned
+          - build-win-core
+          # The provisioned trees and their build: they come from the pinned
           # sources below, so a local checkout's state cannot leak into a
           # flatpak build.
+          - third_party/fuse
+          - third_party/libspectrum
           - third_party/fujinet-firmware
           - tools/fujinet/work
-          # The cartridge firmware's sources as staged at configure time
-          # (cmake/StageFujiProto.cmake): regenerated from the pinned source.
-          - core/osi/fuji-generated
-      # Pinned exactly as cmake/Dependencies.cmake (FUJINET_COMMIT: the C1P card,
-      # OSIDisk and CONFIG on tschak909's fork, osic1p-dev, until they merge). osi_provide_dependency()
-      # skips its own fetch once it finds build.sh (the SENTINEL) already here.
+          # What the core stages at configure time (cmake/StageFuse.cmake,
+          # cmake/StageFujiCard.cmake): regenerated from the pinned sources.
+          - core/fuse-generated
+          - core/zx/card-generated
+      # FUSE 1.10.2 and libspectrum 1.9.0, the release tarballs
+      # (FUSE_URL/FUSE_SHA256, LIBSPECTRUM_URL/LIBSPECTRUM_SHA256);
+      # zx_provide_dependency() skips its own fetch once it finds the
+      # SENTINEL (fuse-host.h, libspectrum.h.in) already here.
+      - type: archive
+        url: https://downloads.sourceforge.net/project/fuse-emulator/fuse/1.10.2/fuse-1.10.2.tar.gz
+        sha256: 6f46ea54af78d0baaf86c5c27238d8bad98e5bf1b4ba6f31a3072e32ef9b429f
+        dest: third_party/fuse
+      - type: archive
+        url: https://downloads.sourceforge.net/project/fuse-emulator/libspectrum/1.9.0/libspectrum-1.9.0.tar.gz
+        sha256: 83c2a19de021d3a69453e1a1a1782cf5ab8330724d7459c14daa588005a23049
+        dest: third_party/libspectrum
+      # Pinned exactly as cmake/Dependencies.cmake (FUJINET_COMMIT: master
+      # with the ZX Spectrum card series).
       - type: git
-        url: https://github.com/tschak909/fujinet-firmware.git
-        commit: ee10876041b172b64a50e675b7efa6138c2a9e6a
+        url: https://github.com/FujiNetWIFI/fujinet-firmware.git
+        commit: 1ed310c93a9ddc4d08ac33072656e9e5962595c2
         dest: third_party/fujinet-firmware
-      # Same reasoning: the sandboxed build step has no network access, but
+      # The sandboxed build step has no network access, but
       # tools/fujinet/build-fujinet-desktop.sh needs mbedTLS 3.x and
-      # org.gnome.Sdk ships none. Pinned to the exact tag/commit the script
+      # the SDK ships none. Pinned to the exact tag/commit the script
       # itself builds when it has to fetch mbedTLS live (ensure_mbedtls's
       # MBEDTLS_TAG) -- ensure_mbedtls skips that fetch once it finds a
       # checkout already here.

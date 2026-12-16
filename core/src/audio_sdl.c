@@ -5,7 +5,8 @@
  * which would fight the GTK/Qt display stack.
  *
  * The device runs at ZXSESSION_AUDIO_RATE, interleaved stereo float: the
- * core streams the console's tones at this rate (core/osi/sound.c) and the
+ * core streams FUSE's beeper and AY at this rate (core/fuse/desktop/
+ * sound_desktop.c, core/zx/host.c) and the
  * host's ring hands it over as is, so the callback does no conversion of its
  * own. Modelled on the NES port's audio_sdl.c by way of the SMS sibling.
  *

@@ -161,8 +161,23 @@ static void request(int kind, uint8_t a, uint8_t b)
     unsigned want = ++s_req_seq;
     if (kind == REQ_POWER_CYCLE)
         fujilink_abort();                /* a transaction in flight ends with the power */
-    while (s_req_done != want && atomic_load(&s_worker_up))
-        pthread_cond_wait(&s_req_cond, &s_req_lock);
+    /* The caller is a UI thread: never wait on FujiNet for long. A worker
+     * still inside a transaction after a moment has it cut short, as the
+     * power going would. */
+    for (int waits = 0; s_req_done != want && atomic_load(&s_worker_up); waits++)
+    {
+        struct timespec until;
+        clock_gettime(CLOCK_REALTIME, &until);
+        until.tv_nsec += 100 * 1000000L;
+        if (until.tv_nsec >= 1000000000L)
+        {
+            until.tv_sec++;
+            until.tv_nsec -= 1000000000L;
+        }
+        pthread_cond_timedwait(&s_req_cond, &s_req_lock, &until);
+        if (waits == 2)
+            fujilink_abort();
+    }
     pthread_mutex_unlock(&s_req_lock);
 }
 

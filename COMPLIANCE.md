@@ -1,83 +1,60 @@
 # Compliance
 
-Per-component provenance for `fujinet-go-osi-desktop`, written before the first
-public build, in the family tradition (see `fujinet-go-channelf-desktop/COMPLIANCE.md`).
+Per-component provenance for `fujinet-go-spectrum-desktop`, written before the
+first public build, in the family tradition (see
+`fujinet-go-channelf-desktop/COMPLIANCE.md`). Licence texts are in `LICENSES/`.
 
 ## What ships
 
 | Component | Origin | Licence | How it enters the build |
 |---|---|---|---|
 | This application | this repository | GPL-3.0-or-later | — |
-| **The 6502** (`core/osi/m6502.c`, `dasm6502.c`) | written for this project from the published behaviour of the NMOS 6502, checked bus cycle by bus cycle against Tom Harte's SingleStepTests | GPL-3.0-or-later | compiled into `osi_core` |
-| **The Challenger 1P** (`core/osi/machine.c`, `video.c`, `sound.c`, `acia.c`) | written for this project; MAME's `src/mame/osi/osi.cpp` and `osi_v.cpp` (BSD-3-Clause; Curt Coder, Robbbert, Wilbert Pol) were the reference for the memory map, the keyboard matrix, `$D800`, the raster and the 630's tone, not a source of code | GPL-3.0-or-later | compiled into `osi_core` |
-| **Ported from osiemu** (Ivo van Poorten's OSI emulator): the Model 630's colour output-stage model (`video.c`), the 600's DAC level table (`sound.c`), the typing table (`core/src/input.c`) and the joysticks' matrix wiring | [ivop/osiemu](https://github.com/ivop/osiemu) `src/video.c`, `src/sound.c`, `src/cooked.c`, `src/keyboard.c` | **BSD-2-Clause**, © 2024 Ivo van Poorten; the notice is kept in each file and the licence text is `LICENSES/osiemu-BSD-2-Clause.txt` (and below) | compiled into `osi_core` / `osi_session` |
-| **The C1P's ROMs** (`tools/roms/`: the SYN600 monitor `monde01.u13`, Microsoft BASIC `basus01-04` and `basic3.rom`, the character generator `chgsup2.u41`; MAME's `sb2m600b` set, checked by CRC-32) | Ohio Scientific, Synertek, Microsoft | not freely licensed; **embedded at the maintainer's direction** (2026-11-30) | `tools/roms/embed-roms.py` compiles them into `osi_core` |
-| **The FujiNet card's glue** (`core/osi/fujinet_card.c`) and its link (`boiplink.c`) | transposed from the firmware's MAME device, `fujinet-firmware` `pico/osic1p/emu/osic1p_fujinet.cpp` (BSD-3-Clause, © Thomas Cherryhomes) | GPL-3.0-or-later | compiled into `osi_core` |
-| **The card firmware's own sources** (`c1p_card.c`, `c1p_disk.c` and their headers from `pico/osic1p/firmware`; `fujibus.c`, `fuji_iolink.c`, `fuji_tcache.c`, `fuji_pipe.h`, `fuji_ring.h` from `pico/common`) | `fujinet-firmware`, staged verbatim into `core/osi/fuji-generated/` by `cmake/StageFujiProto.cmake` | GPL-3.0-or-later (the FujiNet project's, © Thomas Cherryhomes) | compiled into `osi_core`, never patched |
-| **The CONFIG client** (`autorun.65d`) | [`FujiNetWIFI/fujinet-config`](https://github.com/FujiNetWIFI/fujinet-config) `src/osic1p`, in the firmware's `data/webui/device_specific/BUILD_RS232/` | GPL-3.0 (the FujiNet project's) | in the FujiNet runtime's data; the card boots it from drive A |
-| **FujiNet firmware** (`libfujinet`) | [`FujiNetWIFI/fujinet-firmware`](https://github.com/FujiNetWIFI/fujinet-firmware), PC target `RS232`, with `tools/fujinet/patches/` | GPL-3.0-or-later | built as a shared library by `tools/fujinet/build-fujinet-desktop.sh`, `dlopen`'d at run time |
-| The session, debugger, Help and frontends (`core/src`, `core/debugger`, `frontends/{gnome,kde,windows,macos}`) | ported from the Channel F sibling's (this project's family, © Thomas Cherryhomes) | GPL-3.0-or-later | one executable per platform |
+| **FUSE 1.10.2**, the Free Unix Spectrum Emulator (the Z80, the ULA, the AY, the machines, the tape, the +3's disk) | [fuse-emulator.sourceforge.net](https://fuse-emulator.sourceforge.net/), the release tarball pinned by SHA-256 in `cmake/Dependencies.cmake`; copyright Philip Kendall and the Fuse team | **GPL-2.0-or-later** (`LICENSES/GPL-2.0.txt`) | staged, with this app's small hook edits (`tools/fuse/patches.py`), into `core/fuse-generated/` by `cmake/StageFuse.cmake`; compiled into `zx_core` |
+| **libspectrum 1.9.0**, FUSE's file-format library (snapshots, tapes, disks) | the release tarball pinned the same way; copyright Philip Kendall and others | **GPL-2.0-or-later**; `buffer_license.txt` (the buffer code, © 2007 Patrik Rak) is MIT (`LICENSES/libspectrum-buffer-MIT.txt`) | staged into `core/fuse-generated/libspectrum/`; compiled into `zx_core` |
+| **Blip_Buffer** (`sound/blipbuffer.c`, © 2003-2006 Shay Green, converted to C by Gergely Szasz), **snes_ntsc** (`ui/scaler/snes_ntsc*`, © 2006-2007 Shay Green), `sound/sfifo.c` (© 2000-2002 David Olofson; FUSE's modifications are GPL-2.0-or-later), `compat/getopt*.c` (GNU) | inside the FUSE tarball | **LGPL-2.1-or-later** (`LICENSES/LGPL-2.1-or-later.txt`); the combined work is GPL | compiled into `zx_core` |
+| **The Spectrum's ROMs** (`48.rom`, `128-0.rom`, `128-1.rom`, `plus2-0.rom`, `plus2-1.rom`, `plus3-0.rom` to `plus3-3.rom`) | the pinned FUSE release's `roms/` folder; © Amstrad | not freely licensed: **Amstrad allows distribution and keeps the copyright** (below, `LICENSES/amstrad-ROMs.txt`) | `tools/roms/embed-roms.py` compiles them into `zx_core` |
+| **The FujiNet card's firmware**: `zx_service.c`, `zx_w5100.c`, `zx_snflash.c`, `zx_card.h` and their headers from `pico/zxspectrum/firmware`; `fujimail.c`, `fujibus.c` and the mailbox headers from `pico/common`; the card's ROM (`fujizxrom.h`) | [`FujiNetWIFI/fujinet-firmware`](https://github.com/FujiNetWIFI/fujinet-firmware) at the commit pinned in `cmake/Dependencies.cmake` | GPL-3.0-or-later (the FujiNet project's, © Thomas Cherryhomes) | staged verbatim into `core/zx/card-generated/` by `cmake/StageFujiCard.cmake`, never patched; compiled into `zx_core` |
+| **The card's glue** (`core/zx/card.c`) and its link (`core/zx/fujilink.c`) | transposed from the firmware's MAME device, `pico/zxspectrum/emu/fujinet.cpp` (BSD-3-Clause, © Thomas Cherryhomes and Nigel Barnes) | GPL-3.0-or-later | compiled into `zx_core` |
+| **The CONFIG client** (`config-zxspectrum.bin`) | [`FujiNetWIFI/fujinet-config`](https://github.com/FujiNetWIFI/fujinet-config) `src/zxspectrum`, as the firmware's `pico/roms` holds it | GPL-3.0 (the FujiNet project's) | embedded by `tools/roms/embed-roms.py`; the card's ROM copies it into RAM |
+| **SpectraNet's firmware** (`spectranet.bin`) | [spectrumero/spectranet](https://github.com/spectrumero/spectranet), built unmodified; © 2008-2012 Dylan Smith, with Matt Westcott and Alistair Cree | **MIT** (`LICENSES/spectranet-MIT.txt`, which is the notice that travels with the image) | embedded by `tools/roms/embed-roms.py`; the card runs it in SpectraNet mode |
+| **FujiNet firmware** (`libfujinet`) | [`FujiNetWIFI/fujinet-firmware`](https://github.com/FujiNetWIFI/fujinet-firmware), PC target `RS232`, with `tools/fujinet/patches/` | GPL-3.0-or-later | built as a shared library by `cmake/FujiNetRuntime.cmake`, `dlopen`'d at run time |
+| The session, debugger, Help and frontends (`core/src`, `core/debugger`, `frontends/{gnome,kde,windows,macos}`) | ported from the OSI sibling's (this project's family, © Thomas Cherryhomes) | GPL-3.0-or-later | one executable per platform |
 | GTK4, libadwaita (GNOME) / Qt6 (KDE) | the GNOME and Qt projects | LGPL-2.1-or-later / LGPL-3.0 | system libraries, dynamically linked |
 | SDL3 | libsdl-org | Zlib | system package on Linux; linked statically on macOS and Windows |
+| zlib | Jean-loup Gailly and Mark Adler | Zlib | linked by libspectrum |
 | mbedTLS 3.6.x | Mbed-TLS | Apache-2.0 | for `libfujinet`: system package where it is a usable 3.x, otherwise the pinned source |
 
-Everything above except the ROMs is GPL-3.0-or-later or compatible with it
-(BSD-2-Clause and the other permissive licences are compatible): the combined
-work is distributed under GPL-3.0.
+The combined work is distributed under **GPL-3.0-or-later**, with the one
+exception of the application's own FUSE-derived parts, which stay
+GPL-2.0-or-later as their authors released them (GPL-2.0-or-later code may be
+combined into a GPL-3.0 work). Everything above except the ROMs is GPL-3.0 or
+compatible with it.
 
 ## The ROMs
 
-The Challenger 1P's ROMs are copyrighted by Ohio Scientific, Synertek and
-Microsoft and are not freely licensed. They are compiled into every build of
-this application at the maintainer's direction (Thomas Cherryhomes,
-2026-11-30), as the ADAM and Studio II siblings' ROMs are. `embed-roms.py`
-refuses any file whose size or CRC-32 is not MAME's; `core/tests/bios_embedded.py`
-checks that each frontend executable carries all seven.
+The Spectrum's ROMs are copyright Amstrad. FUSE's `roms/README.copyright`
+says, for these nine files:
 
-Disk images (OS-65D, games) are the user's own files or served from their own
-FujiNet host; none ships with the application, and the tests that boot OS-65D
-use a copy outside the repository.
+> These are copyright Amstrad, who allow distribution of the ROMs but retain
+> the copyright. You may not sell the ROMs or embed the ROMs in hardware,
+> although it is allowed to sell a product which contains the ROMs, so long as
+> the charge is being made for the product, not for the ROMs themselves.
+
+This application is free and charges for nothing, the ROMs included; it is not
+hardware. They are compiled into every build, as FUSE's own packages do.
+`embed-roms.py` refuses any file whose size or CRC-32 is not FUSE's;
+`core/tests/bios_embedded.py` checks that each frontend executable carries all
+nine. The other ROMs in FUSE's `roms/` folder (Timex, the +3e, the SE, DISCiPLE,
++D, SpeccyBoot) are not used and not built in.
 
 ## Test data
 
-- `core/tests/data/m6502_harte.bin`: 24 tests of each opcode from Tom Harte's
-  [SingleStepTests 6502](https://github.com/SingleStepTests/65x02) (MIT), packed
-  by `tools/cpu/harte2bin.py`.
-- `core/tests/data/6502_functional_test.bin`: Klaus Dormann's
-  [6502 functional test](https://github.com/Klaus2m5/6502_65C02_functional_tests)
-  (GPL-3.0), as published.
-
-## osiemu's licence
-
-```
-BSD 2-Clause License
-
-Copyright (c) 2024, Ivo van Poorten
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are met:
-
-1. Redistributions of source code must retain the above copyright notice, this
-   list of conditions and the following disclaimer.
-
-2. Redistributions in binary form must reproduce the above copyright notice,
-   this list of conditions and the following disclaimer in the documentation
-   and/or other materials provided with the distribution.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
-AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-```
+None is shipped. The tests drive the emulator with its built-in ROMs and short
+programs written into RAM.
 
 ## Trademarks
 
-"Ohio Scientific", "OSI", "Challenger", "Superboard" and "Microsoft" are
-trademarks of their owners, used only to name the machine this program emulates.
-This project is not affiliated with them.
+"Sinclair", "ZX Spectrum" and "Amstrad" are trademarks of their owners, used
+only to name the machines this program emulates. This project is not
+affiliated with them. SpectraNet is Dylan Smith's design; this project is not
+affiliated with him either.

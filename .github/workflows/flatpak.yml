@@ -25,8 +25,8 @@ jobs:
       fail-fast: false
       matrix:
         manifest:
-          - build-aux/flatpak/online.fujinet.go.osi.gnome.yml
-          - build-aux/flatpak/online.fujinet.go.osi.kde.yml
+          - build-aux/flatpak/online.fujinet.go.spectrum.gnome.yml
+          - build-aux/flatpak/online.fujinet.go.spectrum.kde.yml
     # Self-hosted, in a container. --privileged: flatpak-builder's bubblewrap
     # sandbox needs user namespaces, which the default container profile blocks.
     runs-on: [self-hosted, Linux, X64, fujinet-builder]

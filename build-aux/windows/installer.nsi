@@ -11,8 +11,8 @@
 ; staged folder that also becomes the portable zip -- so the two artifacts are
 ; the same bits, packaged twice. Ported from fujinet-go-astrocade-desktop's
 ; own installer.nsi via the ColecoVision, NES and Channel F siblings, renamed
-; for the Ohio Scientific Challenger 1P. The C1P's ROMs are inside the
-; executable at the maintainer's direction (COMPLIANCE.md).
+; for the ZX Spectrum. The Spectrum's ROMs are inside the executable, with
+; Amstrad's permission (COMPLIANCE.md).
 ;
 ; makensis -DVERSION=x.y.z -DSRCDIR=<staged folder> -DOUTFILE=<exe> installer.nsi
 
@@ -27,22 +27,22 @@ Unicode true
   !define VERSION "0.0.0"
 !endif
 !ifndef SRCDIR
-  !define SRCDIR "dist\FujiNet-Go-OSI"
+  !define SRCDIR "dist\FujiNet-Go-Spectrum"
 !endif
 !ifndef OUTFILE
-  !define OUTFILE "FujiNet-Go-OSI-Setup.exe"
+  !define OUTFILE "FujiNet-Go-Spectrum-Setup.exe"
 !endif
 ; CI passes this absolute; the default assumes makensis runs from the repo root.
 !ifndef APPICON
   !define APPICON "frontends\windows\app.ico"
 !endif
 
-!define APPNAME    "FujiNet Go OSI"
+!define APPNAME    "FujiNet Go ZX Spectrum"
 !define PUBLISHER  "Thomas Cherryhomes"
-!define EXENAME    "fujinet-go-osi-windows.exe"
+!define EXENAME    "fujinet-go-spectrum-windows.exe"
 !define HOMEPAGE   "https://fujinet.online/"
-!define REGAPP     "Software\FujiNetGoOSI"
-!define REGUNINST  "Software\Microsoft\Windows\CurrentVersion\Uninstall\FujiNetGoOSI"
+!define REGAPP     "Software\FujiNetGoSpectrum"
+!define REGUNINST  "Software\Microsoft\Windows\CurrentVersion\Uninstall\FujiNetGoSpectrum"
 
 Name "${APPNAME} ${VERSION}"
 OutFile "${OUTFILE}"
@@ -120,9 +120,9 @@ Section "Uninstall"
   DeleteRegKey HKCU "${REGUNINST}"
   DeleteRegKey HKCU "${REGAPP}"
 
-  ; Settings, the provisioned FujiNet tree and any imported cartridges live under
-  ; %APPDATA%\fujinet-go-osi and %LOCALAPPDATA%\fujinet-go-osi and are
+  ; Settings, the provisioned FujiNet tree and any imported files live under
+  ; %APPDATA%\fujinet-go-spectrum and %LOCALAPPDATA%\fujinet-go-spectrum and are
   ; deliberately left behind: an uninstall should not throw away someone's
   ; configuration, key bindings or the SD folder they
-  ; imported cartridges into, and a reinstall picks it straight back up.
+  ; imported files into, and a reinstall picks it straight back up.
 SectionEnd
