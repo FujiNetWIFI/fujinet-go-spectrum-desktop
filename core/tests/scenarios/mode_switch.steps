@@ -1,0 +1,25 @@
+; The card's FujiNet | SpectraNet switch, back and forth: each switch power
+; cycles into the other firmware, quick switches included, and the card ends
+; on CONFIG's host slots with its link up (a switch once hung the UI thread on
+; the card's worker, spinning on a socket the switch had shut down).
+wait "Host Slots" 60
+mode spectranet
+wait "1982 Sinclair Research Ltd" 40
+mode fujinet
+wait "Host Slots" 60
+mode spectranet
+sleep 3
+mode fujinet
+sleep 3
+mode spectranet
+sleep 0.3
+mode fujinet
+sleep 0.3
+mode spectranet
+sleep 0.3
+mode fujinet
+wait "Host Slots" 60
+sleep 10
+must "Host Slots"
+dump
+pass

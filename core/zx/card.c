@@ -153,8 +153,14 @@ static void request(int kind, uint8_t a, uint8_t b)
         return;
     }
     pthread_mutex_lock(&s_req_lock);
-    while (s_req_kind != REQ_NONE)
-        pthread_cond_wait(&s_req_cond, &s_req_lock);
+    while (s_req_kind != REQ_NONE && atomic_load(&s_worker_up))
+    {
+        struct timespec until;
+        clock_gettime(CLOCK_REALTIME, &until);
+        until.tv_sec += 1;
+        if (pthread_cond_timedwait(&s_req_cond, &s_req_lock, &until) != 0)
+            fujilink_abort();
+    }
     s_req_kind = kind;
     s_req_a = a;
     s_req_b = b;
@@ -175,8 +181,8 @@ static void request(int kind, uint8_t a, uint8_t b)
             until.tv_nsec -= 1000000000L;
         }
         pthread_cond_timedwait(&s_req_cond, &s_req_lock, &until);
-        if (waits == 2)
-            fujilink_abort();
+        if (waits >= 2 && waits % 3 == 2)
+            fujilink_abort();            /* again: a new transaction may have begun */
     }
     pthread_mutex_unlock(&s_req_lock);
 }

@@ -211,22 +211,39 @@ static void dial(void)
     atomic_store(&s_up, true);
 }
 
+/* A send that would wait, rather than one that failed. */
+static bool send_would_block(void)
+{
+#ifdef _WIN32
+    const int e = WSAGetLastError();
+    return e == WSAEWOULDBLOCK || e == WSAEINTR;
+#else
+    return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR;
+#endif
+}
+
+/* All of buf, or -1: on an error (a socket shut down by fujilink_abort fails
+ * at once, and select calls it writable: retrying that spun forever) or when
+ * FujiNet takes nothing for 2 s. */
 static int send_all(const uint8_t *buf, size_t len)
 {
     size_t done = 0;
+    const uint64_t deadline = now_ms() + 2000;
     while (done < len)
     {
         fd_set wf;
-        struct timeval tv = {1, 0};
+        struct timeval tv = {0, 100 * 1000};
         long n = (long)send(s_fd, (const char *)buf + done, (int)(len - done), SEND_FLAGS);
         if (n > 0)
         {
             done += (size_t)n;
             continue;
         }
+        if (n == 0 || !send_would_block() || now_ms() >= deadline)
+            return -1;
         FD_ZERO(&wf);
         FD_SET(s_fd, &wf);
-        if (select((int)s_fd + 1, NULL, &wf, NULL, &tv) != 1)
+        if (select((int)s_fd + 1, NULL, &wf, NULL, &tv) < 0)
             return -1;
     }
     return 0;
