@@ -68,6 +68,13 @@
     <release version="@PROJECT_VERSION@" date="2026-12-16">
       <description>
         <p>
+          CONFIG boots tapes, snapshots and +3 disks from slot 1. The card boots only 16K cartridges, so the app fetches the file through the card's FujiNet link and loads it as File > Open does; the status line shows it loading.
+        </p>
+      </description>
+    </release>
+    <release version="0.1.0" date="2026-12-16">
+      <description>
+        <p>
           First release: the ZX Spectrum 16K, 48K, Spectrum+, 128, +2, +2A and +3 on FUSE 1.10.2 with the FujiNet card and an in-process FujiNet, a FujiNet | SpectraNet switch, tapes, snapshots and +3 disks from File > Open, Controllers and Keyboard windows drawn from the real machines, gamepads, a native debugger with Video, BASIC and FujiNet tabs, and built-in Help.
         </p>
       </description>
