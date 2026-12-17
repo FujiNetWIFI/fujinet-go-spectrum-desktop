@@ -327,7 +327,7 @@ static void ink_text(HDC dc, const char *text, const RECT *r, int maxpx, UINT fl
     COLORREF col = ink_rgb(ink);
     if (!text || !*text || w <= 0) return;
     if (maxpx > r->bottom - r->top) maxpx = r->bottom - r->top;      /* a line never taller than its room */
-    for (px = maxpx; px > 5; px--) {
+    for (px = maxpx; px > 6; px--) {
         SelectObject(dc, size_font(px));
         if (text_width(dc, text) <= w - (chip ? 4 : 0)) break;
     }
@@ -344,7 +344,12 @@ static void ink_text(HDC dc, const char *text, const RECT *r, int maxpx, UINT fl
         col = ink == ZX_INK_WHITE_ON_BLACK ? RGB(255, 255, 255) : RGB(0, 0, 0);
     }
     SetTextColor(dc, col);
-    text_line(dc, text, r, flags);
+    {   /* whatever still does not fit at the smallest size is clipped, never spilled */
+        const int saved = SaveDC(dc);
+        IntersectClipRect(dc, r->left, r->top, r->right, r->bottom);
+        text_line(dc, text, r, flags);
+        RestoreDC(dc, saved);
+    }
 }
 
 /* A label of one or two lines ('\n') fitted into r. */
@@ -367,14 +372,16 @@ static void ink_lines(HDC dc, const char *text, const RECT *r, int maxpx, UINT f
 /* A digit's graphic block: a small square, quarters in ink, thin outline. */
 static void draw_block(HDC dc, int bits, const RECT *sq, COLORREF fill, COLORREF line)
 {
-    HBRUSH fb = CreateSolidBrush(fill), lb = CreateSolidBrush(line);
+    HBRUSH fb = CreateSolidBrush(fill), lb = CreateSolidBrush(line), pb = CreateSolidBrush(rgb_of(g_key));
     const int mx = (sq->left + sq->right) / 2, my = (sq->top + sq->bottom) / 2;
     const RECT q[4] = { { sq->left, sq->top, mx, my }, { mx, sq->top, sq->right, my },
                         { sq->left, my, mx, sq->bottom }, { mx, my, sq->right, sq->bottom } };
     int i;
+    FillRect(dc, sq, pb);                         /* paper: the key's own colour */
     for (i = 0; i < 4; i++)
         if (bits & (1 << i)) FillRect(dc, &q[i], fb);
     FrameRect(dc, sq, lb);
+    DeleteObject(pb);
     DeleteObject(fb);
     DeleteObject(lb);
 }
@@ -422,7 +429,7 @@ static void text_cap(HDC dc, const zx_keycap *c, int lit)
         if (c->block) {
             const int sz = (int)(kw * 0.22);
             RECT sq = { d.left, d.top, d.left + sz, d.top + sz };
-            draw_block(dc, c->block & 15, &sq, ink_rgb(c->colour_ink), keytext);
+            draw_block(dc, c->block & 15, &sq, ink_rgb(ZX_INK_TEXT), keytext);
             kd_left = d.left + sz + 2;
         }
         if (c->keyword && *c->keyword) {
@@ -449,7 +456,7 @@ static void text_cap(HDC dc, const zx_keycap *c, int lit)
     /* the plate's own legends, above and below the key, in their inks */
     {
         int up = 0;
-        RECT a = { key.left - (int)(g_u * 0.1), key.top - (int)(g_u * 0.34), key.right + (int)(g_u * 0.1), key.top - (int)(g_u * 0.04) };
+        RECT a = { key.left, key.top - (int)(g_u * 0.34), key.right, key.top - (int)(g_u * 0.04) };
         if (c->above && *c->above) { ink_text(dc, c->above, &a, (int)(g_u * 0.22), DT_CENTER, c->above_ink); up = 1; }
         if (c->colour && *c->colour) {
             RECT cl = a;
@@ -457,23 +464,34 @@ static void text_cap(HDC dc, const zx_keycap *c, int lit)
             ink_text(dc, c->colour, &cl, (int)(g_u * 0.22), DT_CENTER, c->colour_ink);
         }
         if (c->below && *c->below) {
-            RECT b = { key.left - (int)(g_u * 0.1), key.bottom + (int)(g_u * 0.04), key.right + (int)(g_u * 0.1), key.bottom + (int)(g_u * 0.34) };
+            RECT b = { key.left, key.bottom + (int)(g_u * 0.04), key.right, key.bottom + (int)(g_u * 0.34) };
             ink_text(dc, c->below, &b, (int)(g_u * 0.22), DT_CENTER, c->below_ink);
         }
     }
     {
+        /* the main letter top left; the symbol upper right in the room it leaves
+         * (a digit's block takes the corner, its symbol sits under it) */
+        int main_w = 0, symbol_top = r.top, symbol_bottom = r.top + (int)(g_u * 0.36);
         int symbol_right = r.right;
+        const int single = c->main && strlen(c->main) <= 2 && !strchr(c->main, '\n');
+        if (c->main && single) {
+            SelectObject(dc, size_font((int)(g_u * 0.42)));
+            main_w = text_width(dc, c->main);
+        }
         if (c->block) {
             const int sz = (int)((key.right - key.left) * 0.22);
             RECT sq = { r.right - sz, r.top, r.right, r.top + sz };
-            draw_block(dc, c->block & 15, &sq, ink_rgb(c->colour_ink), keytext);
-            symbol_right = sq.left - 2;
+            draw_block(dc, c->block & 15, &sq, ink_rgb(ZX_INK_TEXT), keytext);
+            symbol_top = sq.bottom + 1;
+            symbol_bottom = r.top + (int)(g_u * 0.66);
         }
         if (c->symbol && *c->symbol) {
             RECT sy = r;
-            sy.left = r.left + (r.right - r.left) / 3;
+            sy.left = r.left + main_w + 3;
+            if (!c->block && sy.left < r.left + (r.right - r.left) / 3) sy.left = r.left + (r.right - r.left) / 3;
             sy.right = symbol_right;
-            sy.bottom = r.top + (int)(g_u * 0.36);
+            sy.top = symbol_top;
+            sy.bottom = symbol_bottom;
             ink_text(dc, c->symbol, &sy, (int)(g_u * 0.3), DT_RIGHT, lit ? 1000 : c->symbol_ink);
         }
     }
