@@ -18,6 +18,7 @@
 #include "config.h"
 
 #include <errno.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -25,6 +26,7 @@
 #include <time.h>
 
 #include "session_internal.h"
+#include "card.h"
 #include "host.h"
 #include "zipread.h"
 
@@ -278,6 +280,110 @@ int zxsession_open_file(zxsession *s, const char *path)
     }
     if (zxsession_media_kind(j.path) == 1)
         zxsession_set_str(s, "tape_name", base_name(path));
+    return 0;
+}
+
+/* ---- slot 1, from CONFIG (card.h's slot_wants and slot_boot) ----
+ *
+ * The card boots only 16K cartridges. A tape, snapshot or +3 disk that
+ * CONFIG puts in slot 1 comes here instead: the card fetches it over its
+ * FujiNet link, it is kept in <data>/slot1/ and FUSE opens it as File > Open
+ * does (autoload types LOAD ""), once the card has reset the Spectrum into
+ * BASIC. The card's service thread calls these; the open runs on the host
+ * thread. */
+
+typedef struct {
+    struct zxsession *s;
+    char path[ZX_PATH_MAX];
+    char name[128];
+} slot_job;
+
+bool session_slot_wants(const char *path, void *ctx)
+{
+    const char *dot = strrchr(base_name(path), '.');
+    (void)ctx;
+    return ext_is(path, k_tape_exts) || ext_is(path, k_snap_exts) ||
+           ext_is(path, k_disk_exts) || (dot && !strcasecmp(dot, ".zip"));
+}
+
+static int slot_open(void *ctx)
+{
+    slot_job *j = ctx;
+    fuse_open_request req;
+    fuse_host_operation_result r;
+    char note[200];
+
+    if (zxcard_reset_busy())
+        return 1;                        /* after the card's reset into BASIC */
+    memset(&req, 0, sizeof req);
+    r = fuse_host_open_file(j->path, &req);
+    r = settle(j->s, r, &req);
+    if (r != FUSE_HOST_OPERATION_OK)
+    {
+        snprintf(note, sizeof note, "slot 1: FUSE could not open %s", j->name);
+        fprintf(stderr, "spectrum: %s\n", note);
+        zxcard_note(note, 15000);
+    }
+    else if (zxsession_media_kind(j->path) == 1)
+        zxsession_set_str(j->s, "tape_name", j->name);
+    free(j);
+    return 0;
+}
+
+static void slot_drop(void *ctx)
+{
+    free(ctx);
+}
+
+int session_slot_boot(const char *name, const uint8_t *data, size_t len, char *why,
+                      size_t whysz, void *ctx)
+{
+    struct zxsession *s = ctx;
+    char dir[ZX_PATH_MAX];
+    slot_job *j;
+    int kind;
+
+    j = calloc(1, sizeof *j);
+    if (!j)
+    {
+        snprintf(why, whysz, "out of memory");
+        return -1;
+    }
+    j->s = s;
+    /* a name that is safe on every host's file system */
+    snprintf(j->name, sizeof j->name, "%s", name);
+    for (char *c = j->name; *c; c++)
+        if (!((*c >= 'A' && *c <= 'Z') || (*c >= 'a' && *c <= 'z') || (*c >= '0' && *c <= '9') ||
+              strchr("._-+()", *c)))
+            *c = '_';
+    snprintf(dir, sizeof dir, "%s/slot1", s->data_dir);
+    paths_mkdir_p(dir);
+    snprintf(j->path, sizeof j->path, "%s/%s", dir, j->name);
+    if (len > UINT32_MAX || write_file(j->path, data, (uint32_t)len) != 0)
+    {
+        snprintf(why, whysz, "could not save it to %s", dir);
+        free(j);
+        return -1;
+    }
+    kind = zxsession_media_kind(j->path);
+    if (kind == 0)
+    {
+        snprintf(why, whysz, "not a tape, snapshot or disk FUSE knows");
+        free(j);
+        return -1;
+    }
+    if (kind == 3 && !zx_machine_has_disk(s->opts.machine))
+    {
+        snprintf(why, whysz, "a +3 disk: choose the +3 in Preferences first");
+        free(j);
+        return -1;
+    }
+    if (zx_host_post(slot_open, slot_drop, j) != 0)
+    {
+        snprintf(why, whysz, "the machine is not running");
+        free(j);
+        return -1;
+    }
     return 0;
 }
 

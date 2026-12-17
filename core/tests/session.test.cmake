@@ -22,6 +22,36 @@ add_test(NAME config_boot
          COMMAND zx_headless --steps "${CMAKE_CURRENT_SOURCE_DIR}/scenarios/config_boot.steps")
 set_tests_properties(config_boot PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120 RUN_SERIAL ON)
 
+# CONFIG boots slot 1. The card boots a cartridge itself; a tape or a
+# snapshot it can't take, the desktop fetches over the card's FujiNet link and
+# FUSE loads (core/zx/slotboot.c). The images are made at build time from the
+# 48 ROM's font (tools/tests/mkboottest.py): *.rom stays out of git.
+set(ZX_BOOT_IMAGES_DIR "${CMAKE_CURRENT_BINARY_DIR}/boot-images")
+set(ZX_BOOT_IMAGES "${ZX_BOOT_IMAGES_DIR}/tapeboot.tap" "${ZX_BOOT_IMAGES_DIR}/snapboot.sna"
+                   "${ZX_BOOT_IMAGES_DIR}/cartboot.rom")
+add_custom_command(
+  OUTPUT ${ZX_BOOT_IMAGES}
+  COMMAND "${Python3_EXECUTABLE}" -I "${CMAKE_SOURCE_DIR}/tools/tests/mkboottest.py"
+          --rom "${FUSE_DIR}/roms/48.rom" --out "${ZX_BOOT_IMAGES_DIR}"
+  DEPENDS "${CMAKE_SOURCE_DIR}/tools/tests/mkboottest.py" "${FUSE_DIR}/roms/48.rom"
+  COMMENT "Slot 1 boot test images"
+  VERBATIM)
+add_custom_target(zx_boot_images ALL DEPENDS ${ZX_BOOT_IMAGES})
+
+function(zx_config_boot_test kind image model machine)
+  add_test(NAME config_${kind}_${model}
+           COMMAND zx_headless --set machine=${machine}
+                   --import "${ZX_BOOT_IMAGES_DIR}/${image}"
+                   --steps "${CMAKE_CURRENT_SOURCE_DIR}/scenarios/config_${kind}.steps")
+  set_tests_properties(config_${kind}_${model} PROPERTIES
+                       SKIP_RETURN_CODE 77 TIMEOUT 180 RUN_SERIAL ON)
+endfunction()
+zx_config_boot_test(tape tapeboot.tap 48k 1)
+zx_config_boot_test(tape tapeboot.tap 128k 3)
+zx_config_boot_test(tape tapeboot.tap plus3 6)
+zx_config_boot_test(snap snapboot.sna 48k 1)
+zx_config_boot_test(cart cartboot.rom 48k 1)
+
 # The FujiNet | SpectraNet switch back and forth, quick switches included:
 # each power cycles into the other firmware and the card ends on CONFIG with
 # its link up (a switch once hung the UI thread on the card's worker).

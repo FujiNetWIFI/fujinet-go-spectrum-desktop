@@ -1,0 +1,24 @@
+; CONFIG puts a tape in slot 1 and boots it. The card boots only cartridges:
+; the desktop fetches the tape over the card's FujiNet link and FUSE loads it
+; (core/zx/slotboot.c).
+; Run with --import <build>/core/tests/boot-images/tapeboot.tap (tools/tests/mkboottest.py).
+wait "Host Slots" 40
+sleep 1
+key ENTER
+wait "tapeboot.tap" 30
+sleep 1
+key CAPS+6
+sleep 1
+key ENTER
+wait "Put it in which slot?" 20
+sleep 1
+key ENTER
+wait "Back to the hosts" 20
+sleep 1
+key CAPS+SPACE 0.3
+wait "Boot slot 1" 20
+sleep 1
+key CAPS+SPACE 0.3
+status "linked, slot 1: tapeboot.tap" 20
+wait "TAPE BOOT OK" 90
+pass

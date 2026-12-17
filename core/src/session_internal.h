@@ -11,6 +11,8 @@
 #define ZX_SESSION_INTERNAL_H
 
 #include <pthread.h>
+#include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "zxsession.h"
@@ -118,6 +120,12 @@ uint8_t *session_read_file(const char *path, const char *const *exts, uint32_t m
 /* The card's settings as saved (the "card_settings" key), called on the
  * card's service thread when CONFIG, %card or a mode switch changes them. */
 void session_card_saved(uint8_t settings, void *ctx);
+
+/* media.c: slot 1's tapes, snapshots and disks, which the card can't boot
+ * (card.h's slot_wants and slot_boot), on the card's service thread. */
+bool session_slot_wants(const char *path, void *ctx);
+int  session_slot_boot(const char *name, const uint8_t *data, size_t len, char *why,
+                       size_t whysz, void *ctx);
 
 /* fujinet_runtime.c */
 int  fujinet_start(struct zxsession *s);

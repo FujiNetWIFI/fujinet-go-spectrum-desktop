@@ -279,6 +279,8 @@ static void host_opts(struct zxsession *s, zx_host_opts_t *ho)
     ho->card_opts.snflash_path = snflash;
     ho->card_opts.sync = getenv("ZXS_CARD_SYNC") != NULL;
     ho->card_opts.save_settings = session_card_saved;
+    ho->card_opts.slot_wants = session_slot_wants;
+    ho->card_opts.slot_boot = session_slot_boot;
     ho->card_opts.ctx = s;
     ho->sound = true;
     ho->stereo = s->opts.ay_stereo;

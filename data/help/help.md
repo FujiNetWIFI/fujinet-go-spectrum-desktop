@@ -189,9 +189,9 @@ Open is ⌘O and Save Snapshot is ⌘S.
 ## Import to SD
 
 **File ▸ Import to SD…** (<kbd>Ctrl+Shift+I</kbd>) copies a file into
-FujiNet's SD folder: a cartridge image (`.rom`) for CONFIG to boot, or any file
-a program reads through FujiNet. **Open SD Folder** shows the folder in your
-file manager.
+FujiNet's SD folder: a cartridge (`.rom`), tape or snapshot for CONFIG to boot,
+or any file a program reads through FujiNet. **Open SD Folder** shows the
+folder in your file manager.
 
 ## The Tape menu
 
@@ -246,10 +246,13 @@ what you have chosen, as you would put a tape in a recorder.
 - <kbd>F</kbd> filters the list, <kbd>C</kbd> copies a file between hosts,
   <kbd>E</kbd> edits a host slot, and <kbd>K</kbd> shows the card's settings.
 
-The card in this version boots a 16K cartridge image (`.rom`) from slot 1.
-Tapes, snapshots and +3 disks load from your computer: press BREAK for BASIC,
-then **File ▸ Open**. The FujiNet ZX Spectrum User's Manual has the whole of
-CONFIG.
+The card in this version boots only a 16K cartridge image (`.rom`) from
+slot 1. For a tape, a snapshot or a +3 disk in slot 1 the app does what the
+card can't yet: it fetches the file through the card's FujiNet link and loads
+it as **File ▸ Open** does (for a tape, it types `LOAD ""`). The status line
+shows it loading. A real card says "No boot image in slot 1." for these until
+FujiNet's firmware learns tapes and snapshots. The FujiNet ZX Spectrum User's
+Manual has the whole of CONFIG.
 
 ## The card button
 

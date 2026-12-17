@@ -1,0 +1,22 @@
+; CONFIG puts a 16K cartridge in slot 1 and boots it: the card boots it
+; itself, and the desktop's loaders stay out of the way.
+; Run with --import <build>/core/tests/boot-images/cartboot.rom (tools/tests/mkboottest.py).
+wait "Host Slots" 40
+sleep 1
+key ENTER
+wait "cartboot.rom" 30
+sleep 1
+key CAPS+6
+sleep 1
+key ENTER
+wait "Put it in which slot?" 20
+sleep 1
+key ENTER
+wait "Back to the hosts" 20
+sleep 1
+key CAPS+SPACE 0.3
+wait "Boot slot 1" 20
+sleep 1
+key CAPS+SPACE 0.3
+wait "CART BOOT OK" 90
+pass

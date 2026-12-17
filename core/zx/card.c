@@ -28,11 +28,13 @@
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
 #include "fngo_hooks.h"
 #include "fujilink.h"
+#include "slotboot.h"
 #include "zx_roms.h"
 
 /* the card's own sources (core/zx/card-generated) */
@@ -260,10 +262,13 @@ static void c_save_sn_flash(const uint8_t *image)
         remove(tmp);
 }
 
+static bool s_streamed;             /* an image began coming during this transaction */
+
 static uint8_t c_stream_open(int stream, uint32_t size)
 {
     if (stream != 0)
         return 0;
+    s_streamed = true;
     if (size > FUJI_STORE_IMAGE_MAX)
         return FN_BOOT_ERR_TOOBIG;
     zx_stage_image(NULL, 0);
@@ -294,13 +299,151 @@ static void c_arm_swap(void)
 {
 }
 
+/* ---- the status line's note ------------------------------------------------- */
+
+static pthread_mutex_t s_note_lock = PTHREAD_MUTEX_INITIALIZER;
+static char s_note[200];
+static bool s_note_timed;
+static uint32_t s_note_until;
+
+void zxcard_note(const char *text, unsigned hold_ms)
+{
+    pthread_mutex_lock(&s_note_lock);
+    snprintf(s_note, sizeof s_note, "%s", text ? text : "");
+    s_note_timed = hold_ms != 0;
+    s_note_until = steady_ms() + hold_ms;
+    pthread_mutex_unlock(&s_note_lock);
+}
+
+static void note_get(char *dst, size_t dstsz)
+{
+    pthread_mutex_lock(&s_note_lock);
+    if (s_note_timed && (int32_t)(steady_ms() - s_note_until) >= 0)
+        s_note[0] = '\0';
+    snprintf(dst, dstsz, "%s", s_note);
+    pthread_mutex_unlock(&s_note_lock);
+}
+
+/* ---- slot 1 with no cartridge: the desktop's own loaders (slotboot.h) -------- */
+
+static atomic_bool s_slot_hold;      /* slot_boot is about to reset the Spectrum */
+
+#define SLOT_BOOT_MAX       (4u * 1024u * 1024u)
+/* CONFIG waits about 91 s for the mount's answer; this runs inside it */
+#define SLOT_BOOT_BUDGET_MS 60000u
+
+static const char *base_of(const char *path)
+{
+    const char *b = path;
+    for (const char *p = path; *p; p++)
+        if (*p == '/' || *p == '\\')
+            b = p + 1;
+    return b;
+}
+
+static void slot_progress(size_t got, void *ctx)
+{
+    char text[160];
+    snprintf(text, sizeof text, "loading slot 1: %.100s %zuK", (const char *)ctx,
+             (got + 1023u) / 1024u);
+    zxcard_note(text, 0);
+}
+
+/* A card command, as the Spectrum gives one (zx_own_register runs it). */
+static void card_command(uint8_t cmd, uint8_t arg)
+{
+    zx_own_register(FN_REG_CARD_ARG + 0, arg);
+    zx_own_register(FN_REG_CARD_CMD, cmd);
+    zx_own_register(FN_REG_CARD_SEQ, (uint8_t)(zx_arena[FN_R_CMD_SEQ] + 1));
+}
+
+/* Slot 1 is mounted and nothing came for the card. If it is something the
+ * desktop loads, fetch it, hand it over, and reset the Spectrum into BASIC
+ * (what CONFIG's B does, so the loader's own reset doesn't land in CONFIG
+ * again). CONFIG never sees the mount's answer: the Spectrum is in reset. */
+static void slot_boot(void)
+{
+    char host[64], path[300], spec[400], why[128], note[200];
+    const char *name;
+    uint8_t *data;
+    size_t len;
+
+    if (!s_opts.slot_wants || !s_opts.slot_boot)
+        return;
+    if (slotboot_locate(0, host, sizeof host, path, sizeof path, why, sizeof why) != 0)
+    {
+        fprintf(stderr, "spectrum: slot 1: %s\n", why);
+        return;
+    }
+    if (!s_opts.slot_wants(path, s_opts.ctx))
+        return;
+    name = base_of(path);
+    slotboot_spec(host, path, spec, sizeof spec);
+    slot_progress(0, (void *)name);
+    data = slotboot_fetch(spec, SLOT_BOOT_MAX, SLOT_BOOT_BUDGET_MS, &len, slot_progress,
+                          (void *)name, why, sizeof why);
+    if (!data)
+    {
+        snprintf(note, sizeof note, "slot 1: %.80s: %.100s", name, why);
+        fprintf(stderr, "spectrum: %s (%s)\n", note, spec);
+        zxcard_note(note, 15000);
+        return;
+    }
+    /* The loader waits while this is up, so it never runs before the reset */
+    atomic_store(&s_slot_hold, true);
+    if (s_opts.slot_boot(name, data, len, why, sizeof why, s_opts.ctx) == 0)
+    {
+        card_command(ZX_CMD_RESET, ZX_RESET_BASIC);
+        snprintf(note, sizeof note, "slot 1: %.150s", name);
+        zxcard_note(note, 8000);
+    }
+    else
+    {
+        snprintf(note, sizeof note, "slot 1: %.80s: %.100s", name, why);
+        fprintf(stderr, "spectrum: %s\n", note);
+        zxcard_note(note, 15000);
+    }
+    atomic_store(&s_slot_hold, false);
+    free(data);
+}
+
+/* The mailbox's transactions. CONFIG's mount of slot 1 that brought no
+ * cartridge may be one for the desktop's loaders. CONFIG is what runs while
+ * the card starts its ROM at reset (reset_paged); a %mount in BASIC, or
+ * any other program's mount, only mounts. */
+static fb_status_t c_transact(uint8_t device, uint8_t command, const fb_param_t *params,
+                              unsigned nparams, const uint8_t *payload, uint16_t payload_len,
+                              uint32_t timeout_ms, fb_reply_t *reply)
+{
+    static uint8_t keep[FUJIMAIL_RX_MAX];
+    const bool mount1 = device == FUJI_DEVICEID_FUJINET && command == CMD_FUJI_MOUNT_IMAGE &&
+                        nparams >= 1 && params[0].value == 0 &&
+                        zx_bus.mode == ZX_MODE_NATIVE && zx_bus.reset_paged;
+    fb_status_t st;
+    uint16_t n;
+
+    s_streamed = false;
+    st = fujilink_transact(device, command, params, nparams, payload, payload_len, timeout_ms,
+                           reply);
+    if (!mount1 || st != FB_OK || reply->command != CMD_FUJI_ACK || s_streamed)
+        return st;
+    /* slot_boot's own transactions reuse the link's buffer: keep the mount's answer */
+    n = reply->data_len > sizeof keep ? (uint16_t)sizeof keep : reply->data_len;
+    if (n)
+        memcpy(keep, reply->data, n);
+    slot_boot();
+    reply->data = keep;
+    reply->data_len = n;
+    return st;
+}
+
 static const zx_platform_t s_platform = {
     c_pull_reset, c_now_ms, c_print, c_save_settings, c_link_up, fujilink_transact,
     c_saved_sn_flash, c_save_sn_flash,
 };
 
 static const fujimail_port_t s_port = {
-    zx_poke, c_link_up, fujilink_transact, fujilink_send_bare,
+    zx_poke, c_link_up, c_transact, fujilink_send_bare,
     c_stream_open, c_stream_write, c_stream_close, c_arm_swap,
     NULL, NULL, NULL, NULL,
     zx_own_register,
@@ -674,6 +817,12 @@ bool zxcard_take_reset_release(void)
     return fngo_card_on && atomic_exchange(&s_reset_released, false);
 }
 
+bool zxcard_reset_busy(void)
+{
+    return fngo_card_on && (atomic_load(&s_reset_low) || atomic_load(&s_reset_released) ||
+                            atomic_load(&s_slot_hold));
+}
+
 void zxcard_reset_seen(void)
 {
     card_module_reset(0);
@@ -689,8 +838,11 @@ int zxcard_status(char *dst, int dstsz)
         case ZXCARD_MODE_CARTRIDGE:  mode = "FujiNet, cartridge"; break;
         default:                     mode = "FujiNet"; break;
         }
-    return snprintf(dst, (size_t)dstsz, "%s%s", mode,
-                    !fngo_card_on ? "" : fujilink_up() ? ", linked" : ", link down");
+    char note[200];
+    note_get(note, sizeof note);
+    return snprintf(dst, (size_t)dstsz, "%s%s%s%s", mode,
+                    !fngo_card_on ? "" : fujilink_up() ? ", linked" : ", link down",
+                    note[0] ? ", " : "", note);
 }
 
 void zxcard_set_tap(void (*fn)(void *ctx, int dir, const uint8_t *frame, unsigned len),

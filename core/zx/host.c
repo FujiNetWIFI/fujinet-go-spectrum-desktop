@@ -216,6 +216,80 @@ static void take_calls(void)
     pthread_mutex_unlock(&s_call_lock);
 }
 
+/* ---- jobs posted onto the host thread (no wait) ---- */
+
+typedef struct {
+    int (*fn)(void *);
+    void (*drop)(void *);
+    void *ctx;
+} host_post_t;
+
+#define HOST_POSTS 4
+static pthread_mutex_t s_post_lock = PTHREAD_MUTEX_INITIALIZER;
+static host_post_t s_posts[HOST_POSTS];
+static int s_nposts;
+
+int zx_host_post(int (*fn)(void *ctx), void (*drop)(void *ctx), void *ctx)
+{
+    int rc = -1;
+    if (!fn || !atomic_load(&s_thread_up))
+        return -1;
+    pthread_mutex_lock(&s_post_lock);
+    if (s_nposts < HOST_POSTS)
+    {
+        s_posts[s_nposts].fn = fn;
+        s_posts[s_nposts].drop = drop;
+        s_posts[s_nposts].ctx = ctx;
+        s_nposts++;
+        rc = 0;
+    }
+    pthread_mutex_unlock(&s_post_lock);
+    return rc;
+}
+
+/* The oldest job; one that asks again goes back to the front. */
+static void take_posts(void)
+{
+    host_post_t p;
+    pthread_mutex_lock(&s_post_lock);
+    if (s_nposts == 0)
+    {
+        pthread_mutex_unlock(&s_post_lock);
+        return;
+    }
+    p = s_posts[0];
+    s_nposts--;
+    memmove(s_posts, s_posts + 1, (size_t)s_nposts * sizeof *s_posts);
+    pthread_mutex_unlock(&s_post_lock);
+    if (p.fn(p.ctx) == 0)
+        return;
+    pthread_mutex_lock(&s_post_lock);
+    if (s_nposts < HOST_POSTS)
+    {
+        memmove(s_posts + 1, s_posts, (size_t)s_nposts * sizeof *s_posts);
+        s_posts[0] = p;
+        s_nposts++;
+        p.fn = NULL;
+    }
+    pthread_mutex_unlock(&s_post_lock);
+    if (p.fn && p.drop)
+        p.drop(p.ctx);
+}
+
+static void drop_posts(void)
+{
+    host_post_t gone[HOST_POSTS];
+    int n;
+    pthread_mutex_lock(&s_post_lock);
+    n = s_nposts;
+    memcpy(gone, s_posts, (size_t)n * sizeof *gone);
+    s_nposts = 0;
+    pthread_mutex_unlock(&s_post_lock);
+    for (int i = 0; i < n; i++)
+        if (gone[i].drop)
+            gone[i].drop(gone[i].ctx);
+}
+
 /* ---- frame slot ---- */
 
 #define FB_MAX_W FNGO_FUSE_FB_WIDTH
@@ -993,6 +1067,7 @@ static int power_on(void *ctx)
 {
     const zx_host_opts_t *o = ctx;
     bool model_changed = o->machine != s_opts.machine;
+    drop_posts();
     s_opts = *o;
     pthread_mutex_lock(&s_in_lock);
     memcpy(s_joy_type, o->joy, sizeof s_joy_type);
@@ -1026,6 +1101,7 @@ static int power_off(void *ctx)
 {
     (void)ctx;
     atomic_store(&s_powered, false);
+    drop_posts();
     pthread_mutex_lock(&s_frame_lock);
     s_frame_serial = 0;
     pthread_mutex_unlock(&s_frame_lock);
@@ -1101,6 +1177,7 @@ static void *host_thread(void *arg)
         }
         if (zxcard_take_reset_release())
             fuse_host_reset(FUSE_HOST_RESET_SOFT);
+        take_posts();
 
         clock_gettime(CLOCK_MONOTONIC, &frame_start);
         inputs_take();
@@ -1167,6 +1244,7 @@ static void *host_thread(void *arg)
         run_lock_take();
     }
     take_calls();
+    drop_posts();
     zxcard_detach();
     fuse_shutdown();
     pthread_mutex_unlock(&s_run_lock);

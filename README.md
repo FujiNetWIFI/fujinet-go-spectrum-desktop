@@ -25,9 +25,14 @@ light themes).
 ## Starting
 
 The Spectrum powers on and the card starts CONFIG. Pick a host (the SD folder
-or a server), a cartridge on it and a device slot, and press **BREAK** (Esc) to
+or a server), a file on it and a device slot, and press **BREAK** (Esc) to
 boot slot 1. With slot 1 empty, BREAK gives BASIC. **Machine ▸ Card ▸ No card**
 removes the card.
+
+The card boots only 16K cartridges (`.rom`) so far. For a tape, snapshot or +3
+disk in slot 1 the app fetches the file through the card's FujiNet link and
+loads it as **File ▸ Open** does; a real card says "No boot image in slot 1."
+for these until FujiNet's firmware learns them.
 
 **File ▸ Open…** loads a tape, snapshot or +3 disk from your computer;
 **File ▸ Import to SD…** copies a file into FujiNet's SD folder for CONFIG.
@@ -47,8 +52,9 @@ into every build (`COMPLIANCE.md`); there is nothing to import.
 ## The card
 
 - **FujiNet** mode: CONFIG at power-on, `%info`, `%hosts`, `%mount`, `%boot`
-  and the other `%` statements in 48 BASIC, tapes and snapshots from FujiNet,
-  and the NMI menu (return, save a snapshot, reset to BASIC or CONFIG).
+  and the other `%` statements in 48 BASIC, tapes and snapshots from slot 1
+  (loaded by the app, see Starting), and the NMI menu (return, save a
+  snapshot, reset to BASIC or CONFIG).
 - **SpectraNet** mode starts at power-on and shows its own menu on the NMI
   button; holding the button for two seconds goes back to FujiNet until the
   next power-on.

@@ -98,6 +98,12 @@ bool zx_host_is_paused(void);
  * thread itself it runs at once. Returns fn's result, or -1 if the host isn't
  * up. */
 int  zx_host_call(int (*fn)(void *ctx), void *ctx);
+/* Queue fn(ctx) for the host thread without waiting: it runs between frames
+ * while the machine is powered, not paused and out of reset, one job a frame,
+ * oldest first. fn returns nonzero to be asked again at the next frame. A job
+ * still queued at a power off or on is dropped: drop(ctx), if set. Returns 0,
+ * or -1 if the host isn't up or the queue is full. Any thread. */
+int  zx_host_post(int (*fn)(void *ctx), void (*drop)(void *ctx), void *ctx);
 
 /* Soft reset (the reset button), hard reset (power cycle: the card forgets the
  * machine and starts it as its settings say). */

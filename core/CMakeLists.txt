@@ -6,8 +6,10 @@
 #                      and timer adapters (core/fuse/desktop/).
 #
 #   zx/                the host thread that owns FUSE (host.c), the FujiNet
-#                      card's glue (card.c) and its TCP link (fujilink.c), the
-#                      dispatch of FUSE's patched hooks (hooks.c). The ROMs and
+#                      card's glue (card.c) and its TCP link (fujilink.c),
+#                      slot 1's tapes and snapshots fetched for FUSE
+#                      (slotboot.c), the dispatch of FUSE's patched hooks
+#                      (hooks.c). The ROMs and
 #                      the card's images are generated into the build tree from
 #                      the FUSE release and the firmware (zx_roms.c).
 #
@@ -60,7 +62,8 @@ set(ZX_EMU_SOURCES
   zx/host.c
   zx/card.c
   zx/hooks.c
-  zx/fujilink.c)
+  zx/fujilink.c
+  zx/slotboot.c)
 
 option(ZX_CORE_ONLY "Build only the emulator and its machine-level tests (no debugger, no session)" OFF)
 set(ZX_DEBUGGER_SOURCES)

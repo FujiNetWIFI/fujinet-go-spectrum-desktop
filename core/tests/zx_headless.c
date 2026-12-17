@@ -18,6 +18,7 @@
  * Steps, one a line (';' starts a comment, as the firmware's MAME rig has them):
  *   wait "TEXT" SECONDS    until the screen shows TEXT, else FAIL
  *   must "TEXT"            the screen shows TEXT now, else FAIL
+ *   status "TEXT" SECONDS  until the card's status line has TEXT, else FAIL
  *   type TEXT              type it (\r is ENTER; paste pacing)
  *   key NAME[+NAME] [SECONDS]  hold Spectrum keys ("ENTER", "CAPS+SPACE", "SYM+P")
  *   joy PORT BITS [SECONDS] hold joystick PORT (1/2): BITS of u d l r f ("ur", "f")
@@ -236,6 +237,28 @@ static int run_steps(void)
                 dump();
                 return 1;
             }
+        }
+        else if (!strncmp(p, "status", 6))
+        {
+            /* the card's status line (the window's status bar) */
+            char st[256] = "";
+            arg_text(p + 6, text, sizeof text);
+            double secs = atof(after_text(p + 6));
+            int ms = (int)(secs * 1000.0), waited = 0;
+            zxsession_card_status(s_sess, st, sizeof st);
+            while (!strstr(st, text) && waited < ms)
+            {
+                sleep_ms(20);
+                waited += 20;
+                zxsession_card_status(s_sess, st, sizeof st);
+            }
+            if (!strstr(st, text))
+            {
+                fprintf(s_out, "FAIL line %d: status \"%s\", not \"%s\" after %.1f s\n", lineno,
+                        st, text, secs);
+                return 1;
+            }
+            fprintf(s_out, "status: %s\n", st);
         }
         else if (!strncmp(p, "must", 4))
         {

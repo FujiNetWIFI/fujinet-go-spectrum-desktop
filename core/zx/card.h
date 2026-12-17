@@ -25,6 +25,7 @@
 #define ZX_CARD_GLUE_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -55,6 +56,15 @@ typedef struct {
     /* Called on the service thread when the card saves its settings
      * (CONFIG's card page, %card, a mode switch). */
     void (*save_settings)(uint8_t settings, void *ctx);
+    /* CONFIG mounted slot 1 and nothing came that the card can boot: on
+     * the service thread, slot_wants says whether the desktop loads the file
+     * itself (a tape, snapshot or disk, by its name); if so the card fetches
+     * it and hands it to slot_boot, which returns 0 if it will load it (on
+     * the host thread, once zxcard_reset_busy() is false), else -1 with why.
+     * On 0 the card resets the Spectrum into BASIC. Either may be NULL. */
+    bool (*slot_wants)(const char *path, void *ctx);
+    int (*slot_boot)(const char *name, const uint8_t *data, size_t len, char *why,
+                     size_t whysz, void *ctx);
     void *ctx;
 } zxcard_opts;
 
@@ -91,12 +101,18 @@ void zxcard_set_joystick(uint8_t bits);
  * caller soft-resets FUSE. Owner thread. */
 bool zxcard_reset_low(void);
 bool zxcard_take_reset_release(void);
+/* Pulled, or let go and not yet taken, or about to be pulled for slot 1:
+ * the machine is about to reset. */
+bool zxcard_reset_busy(void);
 
 /* FUSE's module reset (every reset): /RESET ended. Owner thread. */
 void zxcard_reset_seen(void);
 
 /* The last FujiBus status line, for the window title/status bar. */
 int  zxcard_status(char *dst, int dstsz);
+/* A note added to that line ("loading slot 1: x.tap 12K"), for hold_ms
+ * (0: until the next note). NULL or "" clears it. Any thread. */
+void zxcard_note(const char *text, unsigned hold_ms);
 
 /* The debugger's view. Owner thread or the run lock. */
 typedef struct {
