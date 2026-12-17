@@ -36,11 +36,12 @@
 
 find_package(Git QUIET)
 
-# fujinet-firmware master: the ZX Spectrum card series is merged (#2725,
-# #2727, #2728, #2742). Recorded in three places -- here and in both flatpak
-# manifests (build-aux/flatpak/*.yml).
-set(FUJINET_COMMIT "1ed310c93a9ddc4d08ac33072656e9e5962595c2")
-set(FUJINET_URL "https://github.com/FujiNetWIFI/fujinet-firmware")
+# tschak909's fork, zx-config-namco: fujinet-firmware master 1ed310c93 (the
+# ZX Spectrum card series, #2725, #2727, #2728, #2742) with the CONFIG of
+# fujinet-config #428 baked in. Recorded in three places -- here and in both
+# flatpak manifests (build-aux/flatpak/*.yml).
+set(FUJINET_COMMIT "62b6e87e67f2ac1b6b516fd4a520f66414be3a46")
+set(FUJINET_URL "https://github.com/tschak909/fujinet-firmware")
 
 # FUSE and libspectrum release tarballs (SourceForge). The same archives and
 # hashes are in both flatpak manifests. If SourceForge drops a file, the

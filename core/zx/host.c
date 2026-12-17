@@ -773,6 +773,15 @@ static int match_glyph(const uint8_t cell[8], const uint8_t *font, int count)
     return -1;
 }
 
+/* A font in an image, found by its first two characters: a blank, then '!' */
+static const uint8_t *find_font(const uint8_t *image, unsigned size, const uint8_t mark[16])
+{
+    for (unsigned i = 0; i + 16 < size; i++)
+        if (memcmp(image + i, mark, 16) == 0)
+            return image + i;
+    return NULL;
+}
+
 static const uint8_t *sn_font(void)
 {
     static const uint8_t *found;
@@ -782,12 +791,22 @@ static const uint8_t *sn_font(void)
     if (!looked)
     {
         looked = true;
-        for (unsigned i = 0; i + sizeof mark < zx_card_spectranet_image_size; i++)
-            if (memcmp(zx_card_spectranet_image + i, mark, sizeof mark) == 0)
-            {
-                found = zx_card_spectranet_image + i;
-                break;
-            }
+        found = find_font(zx_card_spectranet_image, zx_card_spectranet_image_size, mark);
+    }
+    return found;
+}
+
+/* CONFIG's own font, the Namco one (fujinet-config #428), in its image */
+static const uint8_t *config_font(void)
+{
+    static const uint8_t *found;
+    static bool looked;
+    static const uint8_t mark[16] = {0, 0, 0, 0, 0, 0, 0, 0,
+                                     0x18, 0x18, 0x18, 0x18, 0x00, 0x18, 0x18, 0x00};
+    if (!looked)
+    {
+        looked = true;
+        found = find_font(zx_card_config_image, zx_card_config_image_size, mark);
     }
     return found;
 }
@@ -849,6 +868,8 @@ static int screen_text_locked(char *dst, int dstsz, bool sn42)
                 int g = match_glyph(cell, rom_font, 96);
                 if (g < 0)
                     g = match_glyph(cell, card_font, 96);
+                if (g < 0 && config_font())
+                    g = match_glyph(cell, config_font(), 96);
                 line[len++] = g < 0 ? '.' : g == 0x5F ? 'c' : (char)(0x20 + g);
             }
         while (len > 0 && line[len - 1] == ' ')
