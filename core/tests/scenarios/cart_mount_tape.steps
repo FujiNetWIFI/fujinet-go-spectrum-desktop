@@ -1,0 +1,23 @@
+; A cartridge in slot 1 points slot 1 at a tape and mounts it, as the game
+; lobby mounts a game's client: the desktop loads the tape, as for CONFIG.
+; Run with --import mounttape.rom --import tapeboot.tap (tools/tests/mkboottest.py).
+wait "Host Slots" 40
+sleep 1
+key ENTER
+wait "mounttape.rom" 30
+sleep 1
+key CAPS+6
+sleep 1
+key ENTER
+wait "Put it in which slot?" 20
+sleep 1
+key ENTER
+wait "Back to the hosts" 20
+sleep 1
+key CAPS+SPACE 0.3
+wait "Boot slot 1" 20
+sleep 1
+key CAPS+SPACE 0.3
+status "linked, slot 1: tapeboot.tap" 60
+wait "TAPE BOOT OK" 90
+pass

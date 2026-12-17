@@ -32,7 +32,8 @@ removes the card.
 The card boots only 16K cartridges (`.rom`) so far. For a tape, snapshot or +3
 disk in slot 1 the app fetches the file through the card's FujiNet link and
 loads it as **File ▸ Open** does; a real card says "No boot image in slot 1."
-for these until FujiNet's firmware learns them.
+for these until FujiNet's firmware learns them. The same goes for a game the
+game lobby (`lobby.rom` in slot 1) starts.
 
 **File ▸ Open…** loads a tape, snapshot or +3 disk from your computer;
 **File ▸ Import to SD…** copies a file into FujiNet's SD folder for CONFIG.

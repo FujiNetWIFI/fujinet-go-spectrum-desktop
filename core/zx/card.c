@@ -360,7 +360,7 @@ static void card_command(uint8_t cmd, uint8_t arg)
 /* Slot 1 is mounted and nothing came for the card. If it is something the
  * desktop loads, fetch it, hand it over, and reset the Spectrum into BASIC
  * (what CONFIG's B does, so the loader's own reset doesn't land in CONFIG
- * again). CONFIG never sees the mount's answer: the Spectrum is in reset. */
+ * again). What asked never sees the mount's answer: the Spectrum is in reset. */
 static void slot_boot(void)
 {
     char host[64], path[300], spec[400], why[128], note[200];
@@ -407,10 +407,12 @@ static void slot_boot(void)
     free(data);
 }
 
-/* The mailbox's transactions. CONFIG's mount of slot 1 that brought no
- * cartridge may be one for the desktop's loaders. CONFIG is what runs while
- * the card starts its ROM at reset (reset_paged); a %mount in BASIC, or
- * any other program's mount, only mounts. */
+/* The mailbox's transactions. A mount of slot 1 that brought no cartridge
+ * may be one for the desktop's loaders when CONFIG makes it (CONFIG is what
+ * runs while the card starts its ROM at reset: reset_paged) or a cartridge
+ * does: the game lobby (fujinet-lobby's lobby.rom) mounts a game's client in
+ * slot 1 to boot it. A %mount in BASIC, or a program loaded from tape, only
+ * mounts. */
 static fb_status_t c_transact(uint8_t device, uint8_t command, const fb_param_t *params,
                               unsigned nparams, const uint8_t *payload, uint16_t payload_len,
                               uint32_t timeout_ms, fb_reply_t *reply)
@@ -418,7 +420,8 @@ static fb_status_t c_transact(uint8_t device, uint8_t command, const fb_param_t 
     static uint8_t keep[FUJIMAIL_RX_MAX];
     const bool mount1 = device == FUJI_DEVICEID_FUJINET && command == CMD_FUJI_MOUNT_IMAGE &&
                         nparams >= 1 && params[0].value == 0 &&
-                        zx_bus.mode == ZX_MODE_NATIVE && zx_bus.reset_paged;
+                        ((zx_bus.mode == ZX_MODE_NATIVE && zx_bus.reset_paged) ||
+                         zx_bus.mode == ZX_MODE_CARTRIDGE);
     fb_status_t st;
     uint16_t n;
 

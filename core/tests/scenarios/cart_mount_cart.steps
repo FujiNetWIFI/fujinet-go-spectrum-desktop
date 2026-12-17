@@ -1,0 +1,26 @@
+; A cartridge in slot 1 points slot 1 at another cartridge and mounts it: the
+; card takes it and the mount answers, with no reset from the desktop.
+; Run with --import mountcart.rom --import cartboot.rom (tools/tests/mkboottest.py).
+wait "Host Slots" 40
+sleep 1
+key ENTER
+wait "mountcart.rom" 30
+sleep 1
+key CAPS+6
+sleep 1
+key CAPS+6
+sleep 1
+key ENTER
+wait "Put it in which slot?" 20
+sleep 1
+key ENTER
+wait "Back to the hosts" 20
+sleep 1
+key CAPS+SPACE 0.3
+wait "Boot slot 1" 20
+sleep 1
+key CAPS+SPACE 0.3
+wait "CART MOUNT DONE" 90
+sleep 5
+must "CART MOUNT DONE"
+pass

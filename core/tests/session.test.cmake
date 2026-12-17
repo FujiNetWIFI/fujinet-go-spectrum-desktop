@@ -28,7 +28,8 @@ set_tests_properties(config_boot PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120 RUN_
 # 48 ROM's font (tools/tests/mkboottest.py): *.rom stays out of git.
 set(ZX_BOOT_IMAGES_DIR "${CMAKE_CURRENT_BINARY_DIR}/boot-images")
 set(ZX_BOOT_IMAGES "${ZX_BOOT_IMAGES_DIR}/tapeboot.tap" "${ZX_BOOT_IMAGES_DIR}/snapboot.sna"
-                   "${ZX_BOOT_IMAGES_DIR}/cartboot.rom")
+                   "${ZX_BOOT_IMAGES_DIR}/cartboot.rom" "${ZX_BOOT_IMAGES_DIR}/mounttape.rom"
+                   "${ZX_BOOT_IMAGES_DIR}/mountcart.rom")
 add_custom_command(
   OUTPUT ${ZX_BOOT_IMAGES}
   COMMAND "${Python3_EXECUTABLE}" -I "${CMAKE_SOURCE_DIR}/tools/tests/mkboottest.py"
@@ -51,6 +52,21 @@ zx_config_boot_test(tape tapeboot.tap 128k 3)
 zx_config_boot_test(tape tapeboot.tap plus3 6)
 zx_config_boot_test(snap snapboot.sna 48k 1)
 zx_config_boot_test(cart cartboot.rom 48k 1)
+
+# A cartridge in slot 1 points slot 1 at another image and mounts it, as the
+# game lobby (fujinet-lobby's lobby.rom) mounts a game's client: a tape is the
+# desktop's to load, a cartridge the card's (the mount just answers).
+function(zx_cart_mount_test kind cart image)
+  add_test(NAME cart_mount_${kind}
+           COMMAND zx_headless --set machine=1
+                   --import "${ZX_BOOT_IMAGES_DIR}/${cart}"
+                   --import "${ZX_BOOT_IMAGES_DIR}/${image}"
+                   --steps "${CMAKE_CURRENT_SOURCE_DIR}/scenarios/cart_mount_${kind}.steps")
+  set_tests_properties(cart_mount_${kind} PROPERTIES
+                       SKIP_RETURN_CODE 77 TIMEOUT 180 RUN_SERIAL ON)
+endfunction()
+zx_cart_mount_test(tape mounttape.rom tapeboot.tap)
+zx_cart_mount_test(cart mountcart.rom cartboot.rom)
 
 # The FujiNet | SpectraNet switch back and forth, quick switches included:
 # each power cycles into the other firmware and the card ends on CONFIG with
