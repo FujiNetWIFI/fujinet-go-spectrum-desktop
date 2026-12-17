@@ -63,6 +63,13 @@
     <release version="@PROJECT_VERSION@" date="2026-12-17">
       <description>
         <p>
+          The game lobby starts tape and snapshot games too: when the lobby (lobby.rom in slot 1) picks a game whose client isn't a cartridge, the app fetches and loads it as it does for CONFIG.
+        </p>
+      </description>
+    </release>
+    <release version="0.1.2" date="2026-12-17">
+      <description>
+        <p>
           A new CONFIG: the Namco font with lower case, colors that set apart titles, labels, values, folders and files, and keys in the hints, long filenames that scroll, and an L key for the game lobby, which isn't there yet.
         </p>
       </description>
