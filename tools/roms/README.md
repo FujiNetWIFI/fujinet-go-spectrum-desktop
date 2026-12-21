@@ -19,6 +19,7 @@ and CRC-32 first.
 | `plus3-3.rom` | `04448eaa` | +2A, +3: 48 BASIC               |
 
 The FujiNet card's images, from the pinned firmware's `pico/roms`:
-`config-zxspectrum.bin` (CONFIG, GPL-3.0) and `spectranet.bin` (the SpectraNet
-firmware, MIT; notices in `LICENSES/spectranet-MIT.txt`). The card's own ROM is
-the firmware's `pico/zxspectrum/firmware/baked/fujizxrom.h`, compiled in as is.
+`fujizx-zxspectrum.bin` (the card's own ROM, GPL-3.0, made into `fujizxrom.h`
+by the firmware's `pico/common/tools/mkromh.py`), `config-zxspectrum.bin`
+(CONFIG, GPL-3.0) and `spectranet.bin` (the SpectraNet firmware, MIT; notices
+in `LICENSES/spectranet-MIT.txt`).

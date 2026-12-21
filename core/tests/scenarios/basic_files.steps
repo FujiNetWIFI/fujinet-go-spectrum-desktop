@@ -1,0 +1,64 @@
+; The card's file % statements on FujiNet's SD: %cd %pwd %mkdir %cp %cat "url"
+; %type %mv %rm %rmdir, a missing file's network error, and %cat's host-slot form.
+; Run with --import hello.txt copy.txt (tools/tests/mkbasictest.py).
+wait "Host Slots" 40
+sleep 1
+key CAPS+SPACE 0.3
+wait "1982 Sinclair Research Ltd||1982 Amstrad" 30
+sleep 1
+key ENTER
+sleep 0.5
+type %cd "N:SD:///"\r
+wait "0 OK, 0:1" 20
+type %pwd\r
+wait "SD:///" 20
+type %mkdir "N:dir"\r
+wait "0 OK, 0:1" 20
+type %cp "N:hello.txt","N:dir/hello.txt"\r
+wait "0 OK, 0:1" 20
+; CLS is V in K mode
+type V\r
+sleep 1
+type %cat "N:"\r
+wait "0 OK, 0:1" 20
+must "dir/"
+must "copy.txt"
+type V\r
+sleep 1
+; CR LF, LF and CR LF each end one line
+type %type "N:dir/hello.txt"\r
+wait "0 OK, 0:1" 20
+must "HELLO FROM THE SD"
+must "LINE TWO"
+must "LINE THREE"
+; three 256-byte steps: the lines across 256 and 512 come through whole
+type %cp "N:copy.txt","N:dir/copy.txt"\r
+wait "0 OK, 0:1" 20
+type V\r
+sleep 1
+type %type "N:dir/copy.txt"\r
+wait "0 OK, 0:1" 20
+must "COPY LINE 01 ABCDEFGHIJKLMNOP"
+must "COPY LINE 09 ABCDEFGHIJKLMNOP"
+must "COPY LINE 17 ABCDEFGHIJKLMNOP"
+must "COPY LINE 20 ABCDEFGHIJKLMNOP"
+type %mv "N:dir/copy.txt","moved.txt"\r
+wait "0 OK, 0:1" 20
+type V\r
+sleep 1
+type %cat "N:dir/"\r
+wait "0 OK, 0:1" 20
+must "moved.txt"
+type %rm "N:dir/moved.txt"\r
+wait "0 OK, 0:1" 20
+type %rm "N:dir/hello.txt"\r
+wait "0 OK, 0:1" 20
+type %rmdir "N:dir"\r
+wait "0 OK, 0:1" 20
+type %type "N:nope.txt"\r
+wait "Network error 170" 20
+type V\r
+sleep 1
+type %cat 1\r
+wait "0 OK, 0:1" 20
+pass

@@ -1,0 +1,72 @@
+; %load edges: variables come with the program, %load from a running program
+; without LINE stops at 0 OK, a bad checksum, a file cut short, and a program too
+; big for a 48K is "4 Out of memory" with the old program kept.
+; Run with --import plain.tap bad.tap short.tap hugeprog.tap
+; (tools/tests/mkbasictest.py).
+wait "Host Slots" 40
+sleep 1
+key CAPS+SPACE 0.3
+wait "1982 Sinclair Research Ltd" 30
+sleep 1
+key ENTER
+sleep 0.5
+type %cd "N:SD:///"\r
+wait "0 OK, 0:1" 20
+; LET is L in K mode
+type La=5\r
+wait "0 OK, 0:1" 20
+type 10Pa*3\r
+sleep 0.5
+type %save "N:vars.tap"
+key CAPS+SYM 0.3
+sleep 0.3
+key SYM+3 0.3
+sleep 0.3
+type 10\r
+wait "0 OK, 0:1" 30
+type A\r
+wait "1982 Sinclair Research Ltd" 15
+sleep 1
+key ENTER
+sleep 0.5
+type %load "N:vars.tap"\r
+wait "0 OK, 10:1" 30
+must "15"
+type V\r
+sleep 1
+type 10%load "N:plain.tap":P"AFTER"\r
+sleep 0.5
+type R\r
+wait "0 OK, 10:1" 30
+type V\r
+sleep 1
+type K\r
+wait "10 PRINT \"SAVED\"" 10
+type V\r
+sleep 1
+type %load "N:bad.tap"
+key CAPS+SYM 0.3
+sleep 0.3
+key I 0.3
+sleep 0.3
+type 50000\r
+wait "R Tape loading error" 20
+type %load "N:short.tap"
+key CAPS+SYM 0.3
+sleep 0.3
+key I 0.3
+sleep 0.3
+type 50000\r
+wait "Not a TAP file" 20
+type A\r
+wait "1982 Sinclair Research Ltd" 15
+sleep 1
+key ENTER
+sleep 0.5
+type 10P"OLD"\r
+sleep 0.5
+type %load "N:hugeprog.tap"\r
+wait "4 Out of memory" 30
+type K\r
+wait "10 PRINT \"OLD\"" 10
+pass

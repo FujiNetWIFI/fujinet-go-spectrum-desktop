@@ -9,13 +9,15 @@
 #                      zx_w5100.c (SpectraNet's W5100 over FujiNet's N:
 #                      devices), zx_snflash.c (its Am29F010 flash), zx_card.h
 #                      (core1's bus decode: the window, the traps, the ports,
-#                      the snoops, inline) and their headers; baked/fujizxrom.h
-#                      (the card's ROM)
+#                      the snoops, inline) and their headers
 #   pico/common         fujimail.c / fujimail.h (the Spectrum's mailbox into
 #                      FujiBus transactions), fujibus.c / fujibus.h (the SLIP +
 #                      FujiBus wire codec), fuji_mailbox_proto.h and
 #                      fuji_mailbox_check.h
-#   pico/roms           config-zxspectrum.bin (CONFIG, which the card's ROM
+#   pico/roms           fujizx-zxspectrum.bin (the card's ROM, made into
+#                      fujizxrom.h by pico/common/tools/mkromh.py with the
+#                      arguments the firmware's CMakeLists.txt gives it),
+#                      config-zxspectrum.bin (CONFIG, which the card's ROM
 #                      copies into RAM), spectranet.bin (the real SpectraNet
 #                      firmware, MIT) and its notices
 #
@@ -66,13 +68,13 @@ set(FUJI_STAGE_FILES
   zxspectrum/firmware/include/zx_service.h
   zxspectrum/firmware/include/zx_snflash.h
   zxspectrum/firmware/include/zx_w5100.h
-  zxspectrum/firmware/baked/fujizxrom.h
   common/src/fujimail.c
   common/src/fujibus.c
   common/include/fujimail.h
   common/include/fujibus.h
   common/include/fuji_mailbox_proto.h
   common/include/fuji_mailbox_check.h
+  roms/fujizx-zxspectrum.bin
   roms/config-zxspectrum.bin
   roms/spectranet.bin
   roms/spectranet-LICENSE.txt)
@@ -111,6 +113,15 @@ if(FUJI_RESTAGE OR NOT EXISTS "${FUJI_GEN}/zx_card.h"
     get_filename_component(_base "${_f}" NAME)
     file(COPY_FILE "${FUJI_PICO_DIR}/${_f}" "${FUJI_GEN}/${_base}")
   endforeach()
+  execute_process(
+    COMMAND "${Python3_EXECUTABLE}" -I "${FUJI_PICO_DIR}/common/tools/mkromh.py"
+            --name zx_fujinet_rom --pad 4096 -o "${FUJI_GEN}/fujizxrom.h"
+            "${FUJI_GEN}/fujizx-zxspectrum.bin"
+    RESULT_VARIABLE _fuji_romh)
+  if(NOT _fuji_romh EQUAL 0)
+    file(REMOVE_RECURSE "${FUJI_GEN}")
+    message(FATAL_ERROR "FujiNet card staging failed: mkromh.py could not make fujizxrom.h.")
+  endif()
   file(WRITE "${FUJI_GEN}/.source-info" "${_fuji_want}\n")
 endif()
 

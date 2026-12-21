@@ -68,6 +68,39 @@ endfunction()
 zx_cart_mount_test(tape mounttape.rom tapeboot.tap)
 zx_cart_mount_test(cart mountcart.rom cartboot.rom)
 
+# The card's BASIC % statements (its ROM, from the firmware's pico/roms) on
+# FujiNet's SD, in 48 BASIC. The files are made at build time
+# (tools/tests/mkbasictest.py).
+set(ZX_BASIC_FILES_DIR "${CMAKE_CURRENT_BINARY_DIR}/basic-files")
+set(ZX_BASIC_FILES hello.txt copy.txt long.txt big.bin test.json run.tap plain.tap bad.tap
+                   short.tap hugeprog.tap)
+list(TRANSFORM ZX_BASIC_FILES PREPEND "${ZX_BASIC_FILES_DIR}/" OUTPUT_VARIABLE _zx_basic_paths)
+add_custom_command(
+  OUTPUT ${_zx_basic_paths}
+  COMMAND "${Python3_EXECUTABLE}" -I "${CMAKE_SOURCE_DIR}/tools/tests/mkbasictest.py"
+          --out "${ZX_BASIC_FILES_DIR}"
+  DEPENDS "${CMAKE_SOURCE_DIR}/tools/tests/mkbasictest.py"
+  COMMENT "BASIC % statement test files"
+  VERBATIM)
+add_custom_target(zx_basic_files ALL DEPENDS ${_zx_basic_paths})
+
+function(zx_basic_test name scenario machine)
+  set(_imports "")
+  foreach(_file IN LISTS ARGN)
+    list(APPEND _imports --import "${ZX_BASIC_FILES_DIR}/${_file}")
+  endforeach()
+  add_test(NAME ${name}
+           COMMAND zx_headless --set machine=${machine} ${_imports}
+                   --steps "${CMAKE_CURRENT_SOURCE_DIR}/scenarios/${scenario}.steps")
+  set_tests_properties(${name} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300 RUN_SERIAL ON)
+endfunction()
+zx_basic_test(basic_files basic_files 1 hello.txt copy.txt)
+zx_basic_test(basic_net basic_net 1 hello.txt long.txt test.json)
+zx_basic_test(basic_tap_48k basic_tap 1 run.tap hello.txt big.bin)
+zx_basic_test(basic_tap_128k basic_tap 3 run.tap hello.txt big.bin)
+zx_basic_test(basic_tap_plus3 basic_tap 6 run.tap hello.txt big.bin)
+zx_basic_test(basic_tap_edges basic_tap_edges 1 plain.tap bad.tap short.tap hugeprog.tap)
+
 # The FujiNet | SpectraNet switch back and forth, quick switches included:
 # each power cycles into the other firmware and the card ends on CONFIG with
 # its link up (a switch once hung the UI thread on the card's worker).

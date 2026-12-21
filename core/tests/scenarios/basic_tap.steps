@@ -1,0 +1,146 @@
+; %load and %save with TAP files: a program that starts itself (LINE), %save LINE
+; then NEW and %load (runs), %save without LINE (lists, doesn't run), CODE to a
+; given address and to its own, SCREEN$, and a text file or the wrong kind refused.
+; Run with --import run.tap hello.txt big.bin (tools/tests/mkbasictest.py).
+wait "Host Slots" 40
+sleep 1
+key CAPS+SPACE 0.3
+; a 48K is in 48 BASIC now; a 128K or +3 shows its menu, where 48 BASIC is the
+; fourth item (a 48K's editor takes the same keys and does nothing)
+wait "1982 Sinclair Research Ltd||1982 Amstrad||48 BASIC" 30
+sleep 1
+key CAPS+6 0.3
+sleep 0.3
+key CAPS+6 0.3
+sleep 0.3
+key CAPS+6 0.3
+sleep 0.3
+key ENTER 0.3
+sleep 3
+; NEW is A in K mode
+type A\r
+wait "1982 Sinclair Research Ltd||1982 Amstrad" 30
+sleep 1
+key ENTER
+sleep 0.5
+type %cd "N:SD:///"\r
+wait "0 OK, 0:1" 20
+type %load "N:run.tap"\r
+wait "9 STOP statement, 20:1" 30
+must "LOADED"
+type A\r
+wait "1982 Sinclair Research Ltd||1982 Amstrad" 15
+sleep 1
+key ENTER
+sleep 0.5
+type 10P"SAVED"\r
+sleep 0.5
+; LINE is CAPS+SYM (E mode), then SYM+3
+type %save "N:prog.tap"
+key CAPS+SYM 0.3
+sleep 0.3
+key SYM+3 0.3
+sleep 0.3
+type 10\r
+wait "0 OK, 0:1" 30
+type A\r
+wait "1982 Sinclair Research Ltd||1982 Amstrad" 15
+sleep 1
+key ENTER
+sleep 0.5
+type V\r
+sleep 1
+type %load "N:prog.tap"\r
+wait "0 OK, 10:1" 30
+must "SAVED"
+type %save "N:plain.tap"\r
+wait "0 OK, 0:1" 30
+type A\r
+wait "1982 Sinclair Research Ltd||1982 Amstrad" 15
+sleep 1
+key ENTER
+sleep 0.5
+type V\r
+sleep 1
+type %load "N:plain.tap"\r
+wait "0 OK, 0:1" 30
+; LIST is K in K mode
+type K\r
+wait "10 PRINT \"SAVED\"" 10
+type V\r
+sleep 1
+; CODE is CAPS+SYM (E mode), then I
+type %aload "N:hello.txt"
+key CAPS+SYM 0.3
+sleep 0.3
+key I 0.3
+sleep 0.3
+type 40000\r
+wait "0 OK, 0:1" 30
+type %save "N:code.tap"
+key CAPS+SYM 0.3
+sleep 0.3
+key I 0.3
+sleep 0.3
+type 40000,40\r
+wait "0 OK, 0:1" 30
+type %load "N:code.tap"
+key CAPS+SYM 0.3
+sleep 0.3
+key I 0.3
+sleep 0.3
+type 50000\r
+wait "0 OK, 0:1" 30
+type %asave "N:back2.txt"
+key CAPS+SYM 0.3
+sleep 0.3
+key I 0.3
+sleep 0.3
+type 50000,40\r
+wait "0 OK, 0:1" 30
+type %aload "N:big.bin"
+key CAPS+SYM 0.3
+sleep 0.3
+key I 0.3
+sleep 0.3
+type 40000\r
+wait "0 OK, 0:1" 30
+type %load "N:code.tap"
+key CAPS+SYM 0.3
+sleep 0.3
+key I 0.3
+sleep 0.3
+type \r
+wait "0 OK, 0:1" 30
+type %asave "N:back3.txt"
+key CAPS+SYM 0.3
+sleep 0.3
+key I 0.3
+sleep 0.3
+type 40000,40\r
+wait "0 OK, 0:1" 30
+type V\r
+sleep 1
+type %type "N:back2.txt"\r
+wait "0 OK, 0:1" 20
+must "HELLO FROM THE SD"
+must "LINE THREE"
+type V\r
+sleep 1
+type %type "N:back3.txt"\r
+wait "0 OK, 0:1" 20
+must "HELLO FROM THE SD"
+must "LINE THREE"
+; SCREEN$ is SYM+K
+type %save "N:scr.tap"
+key CAPS+SYM 0.3
+sleep 0.3
+key SYM+K 0.3
+sleep 0.3
+type \r
+wait "0 OK, 0:1" 30
+type %load "N:hello.txt"\r
+wait "Not a TAP file" 20
+type %load "N:code.tap"\r
+wait "Wrong file type" 20
+pass

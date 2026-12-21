@@ -125,11 +125,10 @@ modules:
         sha256: 83c2a19de021d3a69453e1a1a1782cf5ab8330724d7459c14daa588005a23049
         dest: third_party/libspectrum
       # Pinned exactly as cmake/Dependencies.cmake (FUJINET_COMMIT: master
-      # with the ZX Spectrum card series and fujinet-config #428's CONFIG,
-      # on tschak909's fork).
+      # 3e507edea with fujinet-config #428's CONFIG, on tschak909's fork).
       - type: git
         url: https://github.com/tschak909/fujinet-firmware.git
-        commit: 62b6e87e67f2ac1b6b516fd4a520f66414be3a46
+        commit: 8bd44ffc94e20dbb01d770d6e7f4ce0d032afb8b
         dest: third_party/fujinet-firmware
       # The sandboxed build step has no network access, but
       # tools/fujinet/build-fujinet-desktop.sh needs mbedTLS 3.x and

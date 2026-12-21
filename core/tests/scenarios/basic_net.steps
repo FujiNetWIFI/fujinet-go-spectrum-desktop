@@ -1,0 +1,57 @@
+; The card's network % statements over N:SD: %aload/%asave, %open %json %query
+; %close, and BREAK at a long %type's scroll? (N8 works again after it).
+; Run with --import hello.txt long.txt test.json (tools/tests/mkbasictest.py).
+wait "Host Slots" 40
+sleep 1
+key CAPS+SPACE 0.3
+wait "1982 Sinclair Research Ltd||1982 Amstrad" 30
+sleep 1
+key ENTER
+sleep 0.5
+type %cd "N:SD:///"\r
+wait "0 OK, 0:1" 20
+; CODE is CAPS+SYM (E mode), then I
+type %aload "N:hello.txt"
+key CAPS+SYM 0.3
+sleep 0.3
+key I 0.3
+sleep 0.3
+type 40000\r
+wait "0 OK, 0:1" 30
+type %asave "N:back.txt"
+key CAPS+SYM 0.3
+sleep 0.3
+key I 0.3
+sleep 0.3
+type 40000,40\r
+wait "0 OK, 0:1" 30
+type V\r
+sleep 1
+type %type "N:back.txt"\r
+wait "0 OK, 0:1" 20
+must "HELLO FROM THE SD"
+must "LINE THREE"
+type %open #4,"N:test.json",4\r
+wait "0 OK, 0:1" 20
+type %json #4\r
+wait "0 OK, 0:1" 20
+type %query #4,"/nested/word",a$\r
+wait "0 OK, 0:1" 20
+type V\r
+sleep 1
+type Pa$\r
+wait "SPECTRUM" 20
+type %close #4\r
+wait "0 OK, 0:1" 20
+type V\r
+sleep 1
+type %type "N:long.txt"\r
+wait "scroll?" 30
+key CAPS+SPACE 0.3
+wait "D BREAK - CONT repeats" 20
+type V\r
+sleep 1
+type %type "N:hello.txt"\r
+wait "0 OK, 0:1" 20
+must "HELLO FROM THE SD"
+pass
