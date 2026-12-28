@@ -134,7 +134,7 @@ static NSArray<NSString *> *ZxConcat(NSArray<NSString *> *a, NSArray<NSString *>
 }
 @end
 
-@interface ZxAppDelegate () <ZxSettingsDelegate, NSMenuItemValidation, NSToolbarDelegate>
+@interface ZxAppDelegate () <NSMenuItemValidation, NSToolbarDelegate>
 - (void)runSysaction:(int)sa autoRelease:(BOOL)autoRelease;
 - (void)loadMediaPaths:(NSArray<NSString *> *)paths;
 - (BOOL)handleAppKey:(uint32_t)keysym repeat:(BOOL)repeat;
@@ -242,6 +242,7 @@ static NSString *const kToolbarPower = @"zx.power";
     NSArray<NSDictionary *> *_panelGroups;   /* the filter choices: title + extensions */
 
     ZxSettingsWindow *_settings;
+    BOOL _terminating;
     ZxControllersWindow *_controllers;
     ZxControllersWindow *_keyboard;
 
@@ -736,6 +737,7 @@ static NSString *const kToolbarPower = @"zx.power";
 - (void)applicationWillTerminate:(NSNotification *)note
 {
     (void)note;
+    _terminating = YES;
     /* Close the windows while the session is alive: AppKit closes them after
      * this returns, and their resign-key / will-close handlers use it. */
     _window.delegate = nil;
@@ -1291,7 +1293,6 @@ static NSString *const kToolbarPower = @"zx.power";
     const unsigned mask = (unsigned)item.tag;
     if (zxsession_card_settings(_session) & mask) zxsession_card_set_settings(_session, 0, mask);
     else zxsession_card_set_settings(_session, mask, 0);
-    [_settings refresh];
 }
 
 - (void)resetItem:(id)sender
@@ -1311,7 +1312,7 @@ static NSString *const kToolbarPower = @"zx.power";
 - (void)setKeyMode:(int)mode
 {
     zxsession_set_key_mode(_session, mode);
-    [_settings syncInput];
+    [_settings refreshInput];
     [self updateStatus];
 }
 
@@ -1379,7 +1380,7 @@ static NSString *const kToolbarPower = @"zx.power";
 {
     zxsession_set_border(_session, border);
     [self applyDisplayShape];
-    [_settings syncDisplay];
+    [_settings refreshDisplay];
 }
 
 - (void)selectBorder:(NSMenuItem *)item { [self setBorder:(int)item.tag]; }
@@ -1390,7 +1391,7 @@ static NSString *const kToolbarPower = @"zx.power";
     zxsession_set_int(_session, "aspect", aspect);
     [self applyDisplayShape];
     [_aspectItem setState:(aspect == 0 ? NSControlStateValueOn : NSControlStateValueOff)];
-    [_settings syncDisplay];
+    [_settings refreshDisplay];
 }
 
 - (void)setSmooth:(BOOL)on
@@ -1398,7 +1399,7 @@ static NSString *const kToolbarPower = @"zx.power";
     zxsession_set_int(_session, "smooth", on ? 1 : 0);
     [_display setSmooth:on];
     [_smoothItem setState:(on ? NSControlStateValueOn : NSControlStateValueOff)];
-    [_settings syncDisplay];
+    [_settings refreshDisplay];
 }
 
 - (void)toggleAspect:(id)sender
@@ -1418,24 +1419,47 @@ static NSString *const kToolbarPower = @"zx.power";
 - (void)showSettings:(id)sender
 {
     (void)sender;
-    if (!_settings) _settings = [[ZxSettingsWindow alloc] initWithSession:_session delegate:self];
+    if (!_settings) {
+        __weak ZxAppDelegate *weakSelf = self;
+        _settings = [[ZxSettingsWindow alloc] initWithSession:_session];
+        _settings.onDisplay = ^{ [weakSelf settingsPicture]; };
+        _settings.onInput = ^{ [weakSelf refreshControllers]; };
+        _settings.onControls = ^(BOOL open) { [weakSelf controls:open]; };
+        _settings.onKeyMode = ^(int mode) { [weakSelf setKeyMode:mode]; };
+        _settings.onWebUI = ^{ [weakSelf openWebUI:nil]; };
+        _settings.onRestart = ^{ [weakSelf settingsClosed:YES]; };
+        _settings.onClose = ^{ [weakSelf settingsClosed:NO]; };
+    }
     [_settings show];
 }
 
-- (void)settingsSetBorder:(int)border { [self setBorder:border]; }
-- (void)settingsSetAspect:(int)aspect { [self setAspect:aspect]; }
-- (void)settingsSetSmooth:(BOOL)smooth { [self setSmooth:smooth]; }
-- (void)settingsSetKeyMode:(int)mode { [self setKeyMode:mode]; }
-- (void)settingsOpenWebUI { [self openWebUI:nil]; }
-- (void)settingsOpenControllers
+/* The picture was changed there: the display and the View menu follow. */
+- (void)settingsPicture
 {
-    if (![_controllers isVisible]) [_controllers toggle];
+    [self setBorder:zxsession_get_int(_session, "border", ZX_BORDER_FULL)];
+    [self setAspect:zxsession_get_int(_session, "aspect", 0)];
+    [self setSmooth:zxsession_get_int(_session, "smooth", 0) != 0];
+}
+
+- (void)refreshControllers { [_controllers refresh]; }
+
+/* The Settings window's Open Controllers and Reset Controls. */
+- (void)controls:(BOOL)open
+{
+    if (open) {
+        if (![_controllers isVisible]) [_controllers toggle];
+        return;
+    }
+    [_controllers refresh];
+    [_keyboard refresh];
+    [self showToast:@"Default controls restored"];
 }
 
 /* ONE power cycle for every machine option changed while the window was
  * open (zxsession_restart: it tells a power cycle from a full restart). */
 - (void)settingsClosed:(BOOL)needsRestart
 {
+    if (_terminating) return;
     if (needsRestart && [self powerCycle])
         [self showToast:@"Preferences applied: the Spectrum was power-cycled."];
     [_controllers refresh];
