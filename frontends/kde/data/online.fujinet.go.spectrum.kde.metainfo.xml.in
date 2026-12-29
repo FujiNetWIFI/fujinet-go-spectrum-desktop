@@ -60,7 +60,14 @@
     <!-- The CURRENT release templates its version from @PROJECT_VERSION@, so
          it cannot disagree with the tree; past releases are literal. The
          release job checks that this first entry is still a template. -->
-    <release version="@PROJECT_VERSION@" date="2026-12-20">
+    <release version="@PROJECT_VERSION@" date="2026-12-28">
+      <description>
+        <p>
+          macOS: the Settings window is laid out again, with Machine, Display, Audio, Input and FujiNet panes chosen from its toolbar.
+        </p>
+      </description>
+    </release>
+    <release version="0.1.4" date="2026-12-20">
       <description>
         <p>
           The FujiNet card's BASIC has new % statements: %load and %save for programs, CODE and SCREEN$ as TAP files on any FujiNet path; files with %cd, %pwd, %cat "url", %type, %mkdir, %rmdir, %rm, %mv and %cp; and the network with %status, %read, %json, %xml, %html, %query, %accept, %login and %http. A failed network statement says "Network error" and its code.
